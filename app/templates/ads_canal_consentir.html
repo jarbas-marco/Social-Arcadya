@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% set nome = "Google Ads" if rede=="google" else "TikTok Ads" %}
+{% block title %}{{ tr('Conectar {nome}', nome=nome) }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+ <p><a href="/anuncios/{{ rede }}?marca={{ marca_central.slug }}">{{ tr('← Anúncios {nome}', nome=nome) }}</a></p>
+ <h1>{{ tr_html('Conectar {nome} <span class="badge badge-warn">Experimental</span>', nome=nome) }}</h1>
+ <p>{{ tr('Autorize a conta de anúncios de {nome} no {nome2}. Conectar não cria campanhas, não ativa anúncios nem altera a cobrança.', nome=marca_central.nome, nome2=nome) }}</p>
+ {% if contas %}
+ <form method="post" class="order-card stack-md" autocomplete="off">
+   <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+   <div class="field"><label for="ads-conta">{{ tr('Conta central de anúncios') }}</label><select id="ads-conta" name="conta_id" required>{% for id in contas %}<option value="{{ id }}">{{ id }}</option>{% endfor %}</select></div>
+   {% if rede=="google" %}
+   <div class="field"><label for="ads-mcc">{{ tr('ID da conta administradora (se o acesso for via MCC)') }}</label><input inputmode="numeric" id="ads-mcc" name="login_customer_id" placeholder="000-000-0000"></div>
+   <p class="small">{{ tr('O Social usa o aplicativo Google já configurado. Para contas reais, o projeto dele precisa de acesso de produção à API Google Ads no Google Cloud.') }}</p>
+   {% else %}
+   <div class="field"><label for="ads-app">{{ tr('App ID da Marketing API') }}</label><input id="ads-app" name="app_id" inputmode="numeric" required></div>
+   <div class="field"><label for="ads-secret">{{ tr('App Secret') }}</label><input type="password" id="ads-secret" name="app_secret" autocomplete="new-password" required></div>
+   <p class="small">{{ tr('Use o aplicativo do TikTok for Business autorizado para gerenciar anúncios, não o login orgânico. Retorno a cadastrar:') }} <code>{{ retorno }}</code>.</p>
+   {% endif %}
+   <button class="btn btn-primary" type="submit">{{ tr('Autorizar no {nome}', nome=nome) }}</button>
+ </form>
+ {% else %}
+ <p>{{ tr('Nenhuma conta foi habilitada para este provedor. O administrador precisa confirmar o ID oficial da conta antes da autorização.') }}</p>
+ {% endif %}
+</main>
+{% endblock %}

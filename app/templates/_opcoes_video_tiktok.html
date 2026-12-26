@@ -1,0 +1,22 @@
+{% macro opcoes_video_tiktok(opcoes, feito_com_ia=false) -%}
+  <fieldset class="agenda-tiktok-fieldset stack-sm">
+    <legend>{{ tr('Publicação pública no TikTok') }}</legend>
+    <label class="checkbox-row"><input type="checkbox" name="publico_tiktok" value="sim" required><span>{{ tr('Confirmo que o vídeo será público') }}</span></label>
+    <label class="checkbox-row"><input type="checkbox" name="direitos_voz_musica_confirmados" value="sim" required><span>{{ tr('Tenho os direitos de imagem, voz e música') }}</span></label>
+    <div class="form-row-2">
+      {% for chave, rotulo in opcoes.items() %}
+        <label class="field">{{ rotulo }}
+          <select name="{{ chave }}" required>
+            {% if chave == 'video_made_with_ai' and feito_com_ia %}
+            <option value="sim" selected>{{ tr('Sim, como está no post') }}</option>
+            {% else %}
+            <option value="" selected disabled>{{ tr('Selecione') }}</option>
+            <option value="sim">{{ tr('Sim') }}</option>
+            <option value="nao">{{ tr('Não') }}</option>
+            {% endif %}
+          </select>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{%- endmacro %}

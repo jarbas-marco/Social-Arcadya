@@ -1,0 +1,339 @@
+{% macro previa_url(destino=cal.destino.id, modo=none, slide=none) -%}
+  {{ agenda_url(item=cal.cartao.id, destino=destino, sem_horario='1' if cal.sem_horario_ativo else none,
+                previa=modo, slide=slide, _anchor='previa-peca') }}
+{%- endmacro %}
+
+{% macro story_url(story) -%}
+  {% set atalho = cal.atalhos_stories.get(story.codigo_peca) -%}
+  {% if atalho -%}
+    {{ agenda_url(dia=atalho.dia.isoformat() if atalho.dia else cal.dia.isoformat(),
+                  item=atalho.destino.item, destino=atalho.destino.id,
+                  sem_horario=none if atalho.dia else '1', _anchor='previa-peca') }}
+  {%- endif %}
+{%- endmacro %}
+
+{% from "_opcoes_video_tiktok.html" import opcoes_video_tiktok %}
+{% from "_resposta_que_vale.html" import resposta_que_vale, pedir_ajuste %}
+{% from "_rotulo_ia.html" import rotulo_ia %}
+
+{% macro midia_url(indice, peca=previa.peca) -%}
+  {{ url_for('lote_arquivo', lote_id=cal.cartao.lote, revisao_id=cal.cartao.revisao, codigo=peca.codigo_peca, idx=indice) }}
+{%- endmacro %}
+
+{% macro midia(arq, indice, perfil=false, peca=previa.peca) -%}
+  {% set src = midia_url(indice, peca) %}
+  {% set titulo_midia = peca.titulo or peca.codigo_peca %}
+  {% if (arq.mime_type or '').startswith('video/') %}
+    <video src="{{ src }}#t=0.1" playsinline preload="metadata"{% if not perfil %} controls{% else %} muted{% endif %} aria-label="{{ titulo_midia }}"></video>
+  {% else %}
+    <img src="{{ src }}" alt="{{ peca.texto_alternativo or titulo_midia }}">
+  {% endif %}
+{%- endmacro %}
+
+{% macro original(indice, peca=previa.peca) -%}
+  <a class="agenda-original" href="{{ midia_url(indice, peca) }}" target="_blank" rel="noopener">{{ tr('Abrir original') }}</a>
+{%- endmacro %}
+
+{% macro midia_grande(arq, indice, vertical=false) -%}
+  <div class="agenda-media agenda-media-large{% if vertical %} agenda-vertical{% endif %}">{{ midia(arq, indice) }}</div>
+  {{ original(indice) }}
+{%- endmacro %}
+
+{% macro navega_midias(atual, total, rotulo, anterior, proximo) -%}
+  <nav class="agenda-media-nav" aria-label="{{ tr('Navegar pelas imagens') }}">
+    {% if anterior %}
+      <a class="btn btn-secondary btn-sm agenda-media-prev" href="{{ anterior }}" aria-label="{{ tr('{rotulo} anterior', rotulo=rotulo) }}">{{ tr('‹ Anterior') }}</a>
+    {% endif %}
+    <span class="agenda-media-counter">{{ tr('{rotulo} {atual} de {total}', rotulo=rotulo, atual=atual, total=total) }}</span>
+    {% if proximo %}
+      <a class="btn btn-secondary btn-sm agenda-media-next" href="{{ proximo }}" aria-label="{{ tr('{rotulo} seguinte', rotulo=rotulo) }}">{{ tr('Próximo ›') }}</a>
+    {% endif %}
+    <a class="agenda-media-overview" href="{{ previa_url(slide='todos') }}">{{ tr('Ver todas') }}</a>
+  </nav>
+{%- endmacro %}
+
+{% macro destino_detalhe(destino) -%}
+  <span class="agenda-destination-label">
+    {{ etiqueta(destino) }}
+    {% if destino.tipo != 'rede' %}{{ destino.rede_nome | traduzir }}{% endif %}
+    {% if destino.tipo in ('feed', 'rede') %} · {{ destino.formato_original | label_formato }}{% endif %}
+  </span>
+  <span class="agenda-destination-meta">
+    <span title="{{ destino.fuso | label_fuso }}">{{ horario(destino) }}</span>
+    {% if previa.contas[destino.id] %}<span>{{ previa.contas[destino.id] }}</span>{% endif %}
+    {{ estado(destino) }}
+  </span>
+{%- endmacro %}
+
+{% set titulo = (cal.cartao.sequencia.pauta ~ ' · ' ~ tr('Sequência de Stories')) if cal.cartao.sequencia else (previa.peca.titulo or previa.peca.codigo_peca) %}
+{% set arquivos = previa.peca.arquivos %}
+{% set stories = previa.sequencia_stories %}
+{% set varias_pecas = arquivos | length > 1 %}
+{% set rotulo_peca = tr('Imagem') %}
+{% set vertical = cal.destino.tipo in ('stories', 'reels') or cal.destino.rede == 'tiktok' %}
+{% set selecionado = arquivos[previa.slide - 1] if arquivos else none %}
+{% set slide_atual = 'todos' if previa.todos else previa.slide %}
+{% set acao_peca = url_for('agenda_decisao_peca', lote_id=cal.cartao.lote, revisao_id=cal.cartao.revisao, peca_id=previa.peca.id) %}
+{% set retorno = previa_url(modo=previa.modo, slide=slide_atual) %}
+{% macro programar() %}
+        {% set peca_envio = previa.sequencia_stories[0] if previa.sequencia_stories else previa.peca %}
+        <form id="agenda-programar-calendario" class="stack-sm" method="post"
+              action="{{ url_for('agenda_decisao_peca', lote_id=cal.cartao.lote, revisao_id=cal.cartao.revisao, peca_id=peca_envio.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <input type="hidden" name="voltar_agenda" value="{{ retorno }}">
+          <input type="hidden" name="rede" value="{{ cal.destino.rede }}">
+          <input type="hidden" name="agendado_para" value="{{ previa.previsao }}">
+          {% if previa.sequencia_stories %}<input type="hidden" name="sequencia" value="1">{% endif %}
+          <div class="small tnum" id="agenda-horario-calendario">
+            {{ tr('Começa em') if previa.sequencia_stories else tr('Sai em') }}
+            <strong>{{ previa.horario_previsto }}</strong> · {{ cal.destino.fuso | label_fuso }} · {{ cal.destino.rede_nome | traduzir }}
+            {% if previa.sequencia_stories %} · {{ tr('{n} Stories nos horários previstos, em ordem', n=previa.sequencia_stories | length) }}{% endif %}
+            {% if previa.contas_calendario | length == 1 %}
+              {% set conta = previa.contas_calendario[0] %}
+              · {{ conta.nome or conta.identificador_rede or tr('Conta {id}', id=conta.id) }}
+              <input type="hidden" name="conta_id" value="{{ conta.id }}">
+            {% endif %}
+          </div>
+          {% if previa.contas_calendario | length > 1 %}
+            <label class="field">{{ tr('Conta') }} · {{ cal.destino.rede_nome | traduzir }}
+              <select name="conta_id" required>
+                <option value="" selected disabled>{{ tr('Selecione a conta') }}</option>
+                {% for conta in previa.contas_calendario %}
+                  <option value="{{ conta.id }}">{{ conta.nome or conta.identificador_rede or tr('Conta {id}', id=conta.id) }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% endif %}
+          {% if previa.horarios_stories %}
+            <details class="subtle-details">
+              <summary>{{ tr('Ver horários dos Stories') }}</summary>
+              <ol class="subtle-details-body tnum">
+                {% for horario in previa.horarios_stories %}<li>{{ horario }}</li>{% endfor %}
+              </ol>
+            </details>
+          {% endif %}
+          {% if previa.opcoes_tiktok %}{{ opcoes_video_tiktok(previa.opcoes_tiktok, previa.peca.feito_com_ia) }}{% endif %}
+          <div class="actions">
+            <button class="{{ 'btn-secondary btn-sm' if previa.pode_aprovar else 'btn-primary' }}" type="submit"
+                    name="acao" value="{{ 'aprovar_e_programar' if previa.pode_aprovar else 'programar_calendario' }}"
+                    aria-describedby="agenda-horario-calendario">
+              {{ tr('Aprovar e programar de uma vez') if previa.pode_aprovar else tr('Programar para {quando}', quando=previa.horario_previsto) }}
+            </button>
+          </div>
+        </form>
+{% endmacro %}
+
+<article class="agenda-preview{% if previa.modo == 'peca' and (varias_pecas or stories) %} agenda-preview-wide{% endif %}" id="previa-peca" aria-labelledby="previa-titulo">
+  <div class="agenda-preview-head">
+    {% if previa.fixa %}<span class="agenda-pin">{{ tr('Post fixo') }}</span>{% endif %}
+    <h2 id="previa-titulo">{{ titulo }}</h2>
+    <div class="agenda-destinations">
+      {% for destino in cal.cartao.destinos %}
+        {% if cal.cartao.destinos | length == 1 %}
+          <div class="agenda-destination">{{ destino_detalhe(destino) }}</div>
+        {% else %}
+          <a class="agenda-destination" href="{{ previa_url(destino=destino.id) }}"{% if destino == cal.destino %} aria-current="true"{% endif %}>{{ destino_detalhe(destino) }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {{ resposta_que_vale(previa.historia, cal.destino.fuso) }}
+  </div>
+
+  <div class="agenda-art">
+    {% if previa.permite_perfil and arquivos %}
+      <nav class="agenda-segment" aria-label="{{ tr('Como ver o post') }}">
+        <a href="{{ previa_url() }}"{% if previa.modo == 'peca' %} aria-current="true"{% endif %}>{{ tr('Post') }}</a>
+        <a href="{{ previa_url(modo='perfil') }}"{% if previa.modo == 'perfil' %} aria-current="true"{% endif %}>{{ tr('Como fica no perfil') }}</a>
+      </nav>
+    {% endif %}
+
+    {% if previa.modo == 'perfil' and arquivos %}
+      <p class="agenda-muted">{{ tr('Como aparece cortado na grade do perfil') }}</p>
+      <div class="agenda-profile">
+        <div>{{ midia(arquivos[0], 0, true) }}</div><span></span><span></span>
+      </div>
+    {% elif previa.todos and stories %}
+      <section class="agenda-all-slides" aria-label="{{ tr('Sequência de Stories') }}">
+        {% for story in stories %}
+          {% set atalho = cal.atalhos_stories.get(story.codigo_peca) %}
+          <figure>
+            {% for arq in story.arquivos %}
+              <div class="agenda-media agenda-vertical">{{ midia(arq, loop.index0, peca=story) }}</div>
+            {% endfor %}
+            <figcaption>
+              {% if atalho %}
+                <a href="{{ story_url(story) }}"
+                   {% if story.id == previa.peca.id %}aria-current="true"{% endif %}>{{ story.titulo }}</a>
+                <div class="agenda-muted">{{ horario(atalho.destino) }}{% if atalho.destino.ordem %} · {{ estado(atalho.destino) }}{% endif %}</div>
+              {% else %}
+                {{ story.titulo }}
+                {% for arq in story.arquivos %}{{ original(loop.index0, story) }}{% endfor %}
+              {% endif %}
+            </figcaption>
+          </figure>
+        {% endfor %}
+      </section>
+    {% elif previa.todos %}
+      <section class="agenda-all-slides" aria-label="{{ tr('Imagens do post') }}">
+        {% for arq in arquivos %}
+          <figure>
+            <div class="agenda-media{% if vertical %} agenda-vertical{% endif %}">{{ midia(arq, loop.index0) }}</div>
+            <figcaption><a href="{{ previa_url(slide=loop.index) }}">{{ rotulo_peca }} {{ loop.index }}</a></figcaption>
+          </figure>
+        {% endfor %}
+      </section>
+    {% elif stories %}
+      {% set atual = previa.story_atual %}
+      {{ navega_midias(atual, stories | length, tr('Story'),
+                       story_url(stories[atual - 2]) if atual > 1 else none,
+                       story_url(stories[atual]) if atual < stories | length else none) }}
+      <div class="agenda-story-name">{{ previa.peca.titulo }}</div>
+      {% for arq in arquivos %}
+        {{ midia_grande(arq, loop.index0, true) }}
+      {% else %}
+        <p class="agenda-muted">{{ tr('Sem mídia para visualizar.') }}</p>
+      {% endfor %}
+    {% elif varias_pecas %}
+      {{ navega_midias(previa.slide, arquivos | length, rotulo_peca,
+                       previa_url(slide=previa.slide - 1) if previa.slide > 1 else none,
+                       previa_url(slide=previa.slide + 1) if previa.slide < arquivos | length else none) }}
+      {{ midia_grande(selecionado, previa.slide - 1, vertical) }}
+    {% elif selecionado %}
+      <div class="agenda-media{% if vertical %} agenda-vertical{% endif %}">{{ midia(selecionado, previa.slide - 1) }}</div>
+    {% else %}
+      <p class="agenda-muted">{{ tr('Sem mídia para visualizar.') }}</p>
+    {% endif %}
+
+    {% if previa.todos and previa.modo == 'peca' %}
+      <nav class="agenda-slides" aria-label="{{ tr('Imagens do post') }}">
+        <a href="{{ previa_url(slide=1 if not stories else none) }}">{{ tr('Um por vez') }}</a>
+      </nav>
+    {% endif %}
+  </div>
+
+  <div class="agenda-copy">
+    <h3>{{ tr('Legenda') }}</h3>
+    <p>{{ previa.legenda or tr('Sem legenda.') }}</p>
+    {{ rotulo_ia(previa.peca, previa.sequencia_stories) }}
+    {% if aviso_peca %}
+      <p class="callout callout-ok" role="status">{{ aviso_peca | traduzir }}</p>
+    {% endif %}
+    <div class="stack-sm">
+      {% if previa.pode_aprovar %}
+      <div class="decidir" id="decisao">
+        <div class="decidir-botoes">
+          <form method="post" action="{{ acao_peca }}">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="voltar_agenda" value="{{ retorno }}">
+            <button class="btn-primary" type="submit" name="acao"
+                    value="{{ 'aprovar_sequencia' if previa.sequencia_stories else 'aprovar' }}"
+                    aria-describedby="agenda-aprovacao-escopo">{{ tr('Aprovar os {n} Stories', n=previa.sequencia_stories|length) if previa.sequencia_stories else tr('Aprovar') }}</button>
+          </form>
+          {{ pedir_ajuste(cal.cartao.lote, cal.cartao.revisao, sessao.csrf_token, previa.posts_no_pacote) }}
+        </div>
+        <p id="agenda-aprovacao-escopo" class="small">{{ tr('Aprovar não publica nada.') }}{% if previa.previsao %} {{ tr('Depois do ok, você programa para {horario_previsto}.', horario_previsto=previa.horario_previsto) }}{% endif %}</p>
+      </div>
+      {% elif previa.previsao %}
+        {{ programar() }}
+      {% endif %}
+      {% if previa.motivo_sem_previsao %}
+        <div class="small">{{ previa.motivo_sem_previsao | traduzir }} {{ tr('Escolha outro em Mais opções.') }}</div>
+      {% elif previa.conta_story_incompativel %}
+        <div class="small">{{ tr_html('Para programar Stories, ligue uma conta comercial do Instagram em <a href="/redes">Redes</a>.') }}</div>
+      {% elif previa.sem_conta_envio and not previa.pode_aprovar %}
+        <div class="small">{{ tr_html('Para publicar, falta <a href="/redes#conectar">ligar uma conta</a>.') }}</div>
+      {% endif %}
+      {% if previa.contas_envio %}
+      <details class="subtle-details" id="agenda-excecoes">
+      <summary>{{ tr('Mais opções') }}</summary>
+      <div class="subtle-details-body stack-sm">
+      {% if previa.pode_aprovar and previa.previsao %}{{ programar() }}{% endif %}
+      {% if previa.sequencia_stories and not previa.pode_aprovar and previa.contas_envio %}
+        {% set ref = cal.cartao.lote ~ ':' ~ cal.cartao.revisao ~ ':' ~ previa.sequencia_stories[0].id ~ ':sequencia' %}
+        <div class="actions">
+          <a class="btn btn-ink btn-sm" href="{{ url_for('publicacao', marca=previa.marca_slug, peca_ref=ref) }}">{{ tr('Programar sequência') }}</a>
+        </div>
+      {% elif not previa.sequencia_stories and previa.contas_envio %}
+        {% for modo in ('automatico', 'manual_assistido') %}
+        {% set contas = previa.contas_envio | selectattr('modo', 'equalto', modo) | list %}
+        {% set automatico = modo == 'automatico' %}
+        {% if contas %}
+        <details class="subtle-details" id="{{ 'agenda-publicar-peca' if automatico else 'agenda-preparar-kit' }}">
+          <summary>{{ tr('Publicar agora ou escolher outro horário') if automatico else tr('Publicar eu mesmo') }}</summary>
+          <form method="post" action="{{ acao_peca }}" class="subtle-details-body stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="voltar_agenda" value="{{ retorno }}">
+            <input type="hidden" name="rede" value="{{ cal.destino.rede }}">
+            <input type="hidden" name="modo" value="{{ modo }}">
+            <div class="form-row-2">
+              <div class="field">
+                <label for="agenda-conta-{{ modo }}">{{ tr('Conta') }} · {{ cal.destino.rede_nome | traduzir }}</label>
+                <select id="agenda-conta-{{ modo }}" name="conta_id" required>
+                  {% if contas | length > 1 %}<option value="">{{ tr('Selecione a conta') }}</option>{% endif %}
+                  {% for conta in contas %}
+                    <option value="{{ conta.id }}">{{ conta.nome or conta.identificador_rede or tr('Conta {id}', id=conta.id) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              {% if automatico %}
+                <div class="field">
+                  <label for="agenda-horario">{{ tr('Agendar') }} <span class="field-hint">({{ cal.destino.fuso | label_fuso }})</span></label>
+                  <input id="agenda-horario" name="agendado_para" type="datetime-local" aria-describedby="agenda-horario-ajuda">
+                </div>
+              {% endif %}
+            </div>
+            {% if automatico %}
+              <div id="agenda-horario-ajuda" class="small">{{ tr('Deixe a data e a hora em branco para enviar agora.') }}</div>
+              {% if previa.opcoes_tiktok %}{{ opcoes_video_tiktok(previa.opcoes_tiktok, previa.peca.feito_com_ia) }}{% endif %}
+            {% else %}
+              <div class="small">{{ tr('O Social separa o material e você publica no aplicativo.') }}</div>
+            {% endif %}
+            <div class="actions">
+              <button class="btn-ink btn-sm" type="submit" name="acao" value="{{ 'aprovar_e_publicar' if previa.pode_aprovar else 'publicar' }}">{{ tr('Confirmar envio') if automatico else tr('Separar material') }}</button>
+            </div>
+          </form>
+        </details>
+        {% endif %}
+        {% endfor %}
+      {% endif %}
+      </div>
+      </details>
+      {% endif %}
+      {% set ordem = cal.destino.ordem %}
+      {% if ordem and ordem.modo == 'manual_assistido' and ordem.status in ('intencao', 'atrasado_decisao') %}
+        <div class="actions">
+          <a class="btn btn-secondary btn-sm" href="#kit-manual-{{ ordem.id }}">{{ tr('Abrir material deste post') }}</a>
+        </div>
+      {% endif %}
+      <div class="actions">
+        <a class="btn btn-secondary btn-sm" href="{{ lote_url(cal.cartao, cal.destino, cal.sem_horario_ativo, previa.modo, slide_atual) }}">{{ tr('Abrir o pacote') ~ ' · ' ~ previa.lote_nome if previa.posts_no_pacote > 1 else tr('Abrir o post') }}</a>
+      </div>
+      {% if previa.utm_peca %}
+        <div class="stack-xs" id="agenda-utm-peca">
+          <div class="row-between">
+            <span class="small"><strong>{{ tr('Link para medir') }} · {{ cal.destino.rede_nome | traduzir }}</strong></span>
+            <span class="badge tnum">{{ plural(previa.utm_peca.cliques_humanos or 0, 'clique', 'cliques') }}</span>
+          </div>
+          <code class="uri-input">{{ public_url }}{{ previa.utm_peca.caminho_curto }}</code>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</article>
+{% if not previa.utm_peca and sessao.pode_importar %}
+<details class="subtle-details mt-sm">
+  <summary>{{ tr('Medir cliques num link') }}</summary>
+  <form method="post" action="/trafego/utm/gerar-peca" class="subtle-details-body stack-xs" id="agenda-gerar-utm">
+    <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+    <input type="hidden" name="marca" value="{{ previa.marca_slug }}">
+    <input type="hidden" name="lote_id" value="{{ cal.cartao.lote }}">
+    <input type="hidden" name="peca_id" value="{{ previa.peca.id }}">
+    <input type="hidden" name="rede" value="{{ cal.destino.rede }}">
+    <input type="hidden" name="voltar_para" value="{{ retorno }}">
+    <label class="field">{{ tr('Para onde o link leva') }}
+      <input type="url" name="url_destino" placeholder="https://..." required>
+    </label>
+    <div><button type="submit" class="btn-secondary btn-sm">{{ tr('Criar link') }}</button></div>
+  </form>
+</details>
+{% endif %}

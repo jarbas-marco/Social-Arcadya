@@ -1,0 +1,127 @@
+/* ==========================================================================
+   Social Arcadya · Design Layer v3 — 05 Movimento e Feedback (100% CSS puro)
+   ease-out na entrada, ease-in na saída/press, zero transition: all,
+   press state :active em todos os controles e suporte total a reduced-motion.
+   ========================================================================== */
+
+@keyframes sa-enter-y {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sa-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Transições explícitas (zero transition: all, zero linear) */
+button,
+.btn,
+.pill,
+.nav-link,
+.nav-toggle-btn,
+.jump-pill,
+.download-chip,
+.car-step-btn,
+.agenda-day,
+.agenda-card,
+.agenda-segment a,
+a.agenda-destination,
+details > summary {
+  transition:
+    background-color var(--dur-exit) var(--ease-out),
+    border-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="email"],
+input[type="url"],
+select,
+textarea {
+  transition: border-color var(--dur-exit) var(--ease-out), background-color var(--dur-exit) var(--ease-out);
+}
+
+.lote-card {
+  transition: border-color var(--dur-enter) var(--ease-out);
+}
+
+.car-thumb {
+  transition: opacity var(--dur-exit) var(--ease-out), border-color var(--dur-exit) var(--ease-out);
+}
+
+/* Prompt 34 — Press state tátil (:active) em ease-in rápido */
+button:active,
+.btn:active,
+.pill:active,
+.nav-toggle-btn:active,
+.car-step-btn:active,
+.download-chip:active,
+.jump-pill:active,
+.agenda-day:active,
+.agenda-card:active,
+details > summary:active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--dur-press);
+  transition-timing-function: var(--ease-in);
+}
+
+.btn-primary:active,
+button.btn-primary:active {
+  background: var(--primary-press);
+  border-color: var(--primary-press);
+}
+
+.btn-ink:active,
+button.btn-ink:active {
+  background: var(--text);
+}
+
+/* Prompt 33 — Entradas suaves pós-PRG, <details> e troca de slide do carrossel CSS */
+.callout {
+  animation: sa-enter-y var(--dur-enter) var(--ease-out) both;
+}
+
+details[open] > :not(summary) {
+  animation: sa-enter-y var(--dur-enter) var(--ease-out) both;
+}
+
+.car-radio:checked ~ .car-viewport .car-slide {
+  animation: sa-fade-in var(--dur-enter) var(--ease-out);
+}
+
+/* Respeito integral a prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  button:active,
+  .btn:active,
+  .pill:active,
+  .nav-toggle-btn:active,
+  .car-step-btn:active,
+  .download-chip:active,
+  .jump-pill:active,
+  .agenda-day:active,
+  .agenda-card:active,
+  details > summary:active {
+    transform: none;
+  }
+}

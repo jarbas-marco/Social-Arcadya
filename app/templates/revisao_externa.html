@@ -1,0 +1,140 @@
+{% from "_diff.html" import diff %}
+<!doctype html>
+<html lang="{{ CODIGO_HTML[idioma_atual()] }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ tr('Sua opinião') }} · {{ ctx.link.marca_nome }} · {{ ctx.link.lote_nome }}</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F172A'/%3E%3Cpath d='M16 6L7 25h4.2l1.8-4h6l1.8 4H25L16 6zm-1.7 11.4L16 13l1.7 4.4h-3.4z' fill='%23FFFFFF'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ studio_css_url }}">
+</head>
+<body class="revisao-shell">
+  <header class="revisao-topo">
+    <div class="revisao-abas">
+      <strong>{{ ctx.link.marca_nome }}</strong>
+      <span class="badge">{{ tr('versão {revisao_rotulo}', revisao_rotulo=ctx.link.revisao_rotulo[1:]) }}</span>
+    </div>
+    <span class="badge">{{ tr('Para {destinatario_nome}', destinatario_nome=ctx.link.destinatario_nome) }}</span>
+  </header>
+
+  <main class="page">
+    {% if msg %}
+      <div class="callout callout-ok" role="status"><div class="callout-body">{{ msg | traduzir }}</div></div>
+    {% endif %}
+    {% if erro %}
+      <div class="callout callout-danger" role="alert"><div class="callout-body">{{ erro | traduzir }}</div></div>
+    {% endif %}
+
+    <section class="card card-compact partner-top-bar">
+      <div>
+        <h1>{{ ctx.pecas[0].titulo if ctx.pecas|length == 1 else ctx.link.lote_nome }}</h1>
+        {% if ctx.revisao_vigente %}
+        <p>{{ tr('Veja e diga o que achou. Quem aprova é a equipe da {marca_nome}, no painel.', marca_nome=ctx.link.marca_nome) }}</p>
+        {% else %}
+        <p><strong>{{ tr('Esta versão foi trocada por outra.') }}</strong> {{ tr('Peça o link novo a quem enviou este.') }}</p>
+        {% endif %}
+        {% if ctx.diff.tem_anterior %}
+          <span class="badge">{{ tr('{posts} desde a versão {revisao_anterior_rotulo}', posts=plural(ctx.diff.mudancas_total, 'post mudou', 'posts mudaram'), revisao_anterior_rotulo=ctx.diff.revisao_anterior_rotulo[1:]) }}</span>
+        {% endif %}
+      </div>
+    </section>
+
+    <div class="piece-list">
+      {% for peca in ctx.pecas %}
+        {% set p_diff = ctx.diff.pecas.get(peca.codigo_peca) if ctx.diff.tem_anterior else none %}
+        <article class="piece-card" id="peca-{{ peca.codigo_peca }}">
+          <div class="piece-grid">
+            <div class="piece-media-col">
+              {% if peca.arquivos %}
+                <div class="revisao-midia">
+                  {% for arq in peca.arquivos %}
+                  {% set m_url = '/revisao/' ~ token ~ '/midia/' ~ peca.codigo_peca ~ '/' ~ loop.index0 %}
+                  {% if (arq.mime_type or '').startswith('video/') %}
+                    <video src="{{ m_url }}#t=0.1" controls playsinline preload="metadata"></video>
+                  {% else %}
+                    <img src="{{ m_url }}" alt="{{ peca.texto_alternativo or peca.titulo }}">
+                  {% endif %}
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="piece-copy-col stack-sm">
+              <div class="section-head">
+                {% if ctx.pecas|length > 1 %}<h2>{{ peca.titulo }}</h2>{% endif %}
+                <div class="chip-row">
+                  {% if peca.aprovada %}<span class="badge badge-ok">{{ tr('Aprovado pela equipe') }}</span>{% endif %}
+                  {% if p_diff and p_diff.status != 'inalterada' %}
+                    <span class="badge badge-warn">{{ tr('Post novo') if p_diff.status == 'nova' else tr('Mudou nesta versão') }}</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              {% if p_diff and p_diff.legenda_mudou and p_diff.tokens %}
+                <div class="diff-box" aria-label="{{ tr('O que mudou desde a versão anterior') }}">{{ diff(p_diff.tokens) }}</div>
+              {% else %}
+                {% for rede_k, leg_txt in peca.legendas.items() %}
+                  <div class="caption-box caption-editorial">{{ leg_txt }}</div>
+                {% endfor %}
+              {% endif %}
+
+              {% if peca.primeiro_comentario %}
+                <div class="cta-note"><strong>{{ tr('1º comentário:') }}</strong> {{ peca.primeiro_comentario }}</div>
+              {% endif %}
+
+              {% if ctx.revisao_vigente %}
+              <div class="partner-actions-box stack-sm">
+                <form method="post" action="/revisao/{{ token }}/decidir#peca-{{ peca.codigo_peca }}" class="stack-sm">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_ext }}">
+                  <input type="hidden" name="codigo_peca" value="{{ peca.codigo_peca }}">
+                  <div class="field">
+                    <label for="texto-{{ peca.codigo_peca }}">{{ tr('O que você achou?') }}</label>
+                    <textarea id="texto-{{ peca.codigo_peca }}" name="texto" rows="3" maxlength="1000" required>{{ texto if peca_do_erro == peca.codigo_peca else '' }}</textarea>
+                  </div>
+                  {% if peca.arquivos and (peca.arquivos[0].mime_type or '').startswith('video/') %}
+                  <div class="field">
+                    <label for="tempo-{{ peca.codigo_peca }}">{{ tr_html('Em que momento do vídeo? <span class="field-hint">(opcional)</span>') }}</label>
+                    <input id="tempo-{{ peca.codigo_peca }}" type="text" name="timestamp_str" placeholder="00:05" maxlength="8">
+                  </div>
+                  {% endif %}
+                  <div class="actions">
+                    <button type="submit" name="acao" value="comentario" class="btn-secondary">{{ tr('Só comentar') }}</button>
+                    <button type="submit" name="acao" value="pedir_ajuste" class="btn-ink">{{ tr('Pedir ajuste') }}</button>
+                  </div>
+                  <p class="small">{{ tr('Pedir ajuste segura o post até a equipe aprovar de novo.') }}</p>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+
+    {% if ctx.comentarios %}
+    <section class="section">
+      <div class="section-head"><h2>{{ tr('O que já foi dito') }}</h2></div>
+      <div class="table-card">
+        <table>
+          <thead><tr><th>{{ tr('Post') }}</th><th>{{ tr('Momento') }}</th><th>{{ tr('Quem') }}</th><th>{{ tr('Pedido') }}</th><th>{{ tr('Texto') }}</th></tr></thead>
+          <tbody>
+            {% for c in ctx.comentarios %}
+              <tr>
+                <td><strong>{{ c.titulo_peca or tr('Todos') }}</strong></td>
+                <td class="tnum">{{ c.timestamp_fmt or '—' }}</td>
+                <td>{{ c.autor_nome }}</td>
+                <td><span class="badge">{{ tr('Ajuste') if c.acao == 'pedir_ajuste' else tr('Comentário') }}</span></td>
+                <td>{{ c.texto or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+    {# Versão trocada por outra só mostra: nenhum formulário na tela. #}
+    {% if ctx.revisao_vigente %}{% include "_idioma.html" %}{% endif %}
+  </main>
+</body>
+</html>

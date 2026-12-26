@@ -1,0 +1,37 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Minha senha') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <header class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Minha senha') }}</h1>
+      <p class="page-sub">{{ tr('Ao trocar, os outros aparelhos em que você entrou saem na hora. Este continua.') }}</p>
+    </div>
+  </header>
+
+  {% if trocada %}
+    <div class="callout callout-ok mb-md" role="status">{{ tr('Senha trocada.') }}</div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger mb-md" role="alert">{{ erro | traduzir }}</div>
+  {% endif %}
+
+  <section class="card">
+    <form method="post" action="/minha-senha" class="stack-md">
+      <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+      <input type="text" name="username" value="{{ sessao.username }}" autocomplete="username" hidden>
+      <div class="field">
+        <label for="senha-atual">{{ tr('Senha atual') }}</label>
+        <input id="senha-atual" name="senha_atual" type="password" autocomplete="current-password" required maxlength="128">
+      </div>
+      <div class="field">
+        <label for="senha-nova">{{ tr('Nova senha (10 caracteres ou mais)') }}</label>
+        <input id="senha-nova" name="nova_senha" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
+      </div>
+      <div>
+        <button type="submit" class="btn-primary">{{ tr('Trocar senha') }}</button>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

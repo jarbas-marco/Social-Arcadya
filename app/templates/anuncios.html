@@ -1,0 +1,497 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Anúncios Meta') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set cfg_esc = painel.get('config_escrita') or {} %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Anúncios Meta') }}</h1>
+      {% if painel.marca %}
+        <p class="meta">
+          {{ tr('Todo anúncio nasce pausado, com teto total e data para acabar.') }}
+        </p>
+      {% else %}
+        <p class="meta">{{ tr('Nenhuma marca autorizada para este usuário.') }}</p>
+      {% endif %}
+    </div>
+    {% if painel.marca %}
+    <div class="page-head-actions">
+      <a class="btn btn-secondary btn-sm" href="/anuncios/google?marca={{ painel.marca.slug }}">{{ tr('Google Ads (experimental)') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/anuncios/tiktok?marca={{ painel.marca.slug }}">{{ tr('TikTok Ads (experimental)') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/trafego?marca={{ painel.marca.slug }}">{{ tr('Tráfego') }}</a>
+      {% if cfg_esc.pode_consultar_cobranca %}<a class="btn btn-secondary btn-sm" href="{{ url_for('anuncios_cobranca_pagina', marca=painel.marca.slug) }}">{{ tr('Cobrança da Meta') }}</a>{% endif %}
+      {% if eh_administrador(sessao) %}<a class="btn btn-secondary btn-sm" href="/anuncios/verba">{{ tr('Quem libera verba') }}</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}{% if aviso_extra %} {{ aviso_extra | traduzir }}{% endif %}</div>
+    </div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ erro | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% if painel.marca %}
+  <section class="card card-compact">
+    <form method="get" action="/anuncios" aria-label="{{ tr('Escolher a marca') }}">
+      <div class="filter-bar">
+        <div class="field">
+          <label for="an-marca">{{ tr('Marca') }}</label>
+          <select id="an-marca" name="marca">
+            {% for m in painel.marcas %}
+              <option value="{{ m.slug }}" {% if m.slug == painel.marca.slug %}selected{% endif %}>{{ m.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="{% if not sessao.pode_editar and not painel.campanhas %}btn-primary{% else %}btn-secondary{% endif %} btn-block">{{ tr('Abrir') }}</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="section-sm" aria-label="{{ tr('Resumo operacional de campanhas') }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Anúncios') }}</span>
+        <span class="metric-strip-value tnum">{{ painel.total_campanhas }}</span>
+        <span class="metric-strip-foot">{{ plural(painel.rascunhos_count, 'rascunho', 'rascunhos') }}</span>
+      </div>
+      <div class="metric-strip-item{% if painel.ativas_count > 0 %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Ligados') }}</span>
+        <span class="metric-strip-value tnum">{{ painel.ativas_count }}</span>
+        <span class="metric-strip-foot">{{ plural(painel.pausadas_count, 'pausado', 'pausados') }}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Precisam de você') }}</span>
+        <span class="metric-strip-value tnum">{{ painel.pendentes_count }}</span>
+        <span class="metric-strip-foot">{{ tr('Para conferir na Meta') }}</span>
+      </div>
+      <div class="metric-strip-item{% if cfg_esc.gateway_verificado and cfg_esc.paginas_produto %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Conta da Meta') }}</span>
+        <span class="metric-strip-value">{% if cfg_esc.gateway_verificado and cfg_esc.paginas_produto %}{{ tr('Ligada') }}{% elif cfg_esc.gateway_escrita_ativo and cfg_esc.paginas_produto %}{{ tr('Falta testar') }}{% else %}{{ tr('Falta ligar') }}{% endif %}</span>
+        <span class="metric-strip-foot">
+          {% if cfg_esc.paginas_produto %}
+            {{ plural(cfg_esc.paginas_produto|length, 'página autorizada', 'páginas autorizadas') }}
+          {% else %}
+            {{ tr('Por enquanto, só rascunho') }}
+          {% endif %}
+        </span>
+      </div>
+    </div>
+  </section>
+
+  {% if eh_administrador(sessao) and not verba_definida() %}
+  <div class="callout callout-warn" role="status">
+    <div class="callout-body"><strong>{{ tr('Ninguém libera verba ainda.') }}</strong> {{ tr_html('Diga quem pode gastar e em qual conta de anúncios. Sem isso, nada vai para a Meta. <a href="/anuncios/verba">Escolher agora</a>') }}</div>
+  </div>
+  {% endif %}
+  {% if cfg_esc.motivo_indisponibilidade and verba_definida() %}
+  <div class="callout callout-warn" role="status">
+    <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <div class="callout-body">
+      {{ cfg_esc.motivo_indisponibilidade | em_palavras }} {{ tr('Enquanto isso, dá para criar e revisar rascunhos.') }}
+    </div>
+  </div>
+  {% endif %}
+
+  <section id="campanhas-produto" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Anúncios de {nome}', nome=painel.marca.nome) }}</h2>
+    </div>
+
+    {% if not painel.campanhas %}
+      <div class="empty-ok-line">
+        <span class="empty-ok-dot" aria-hidden="true"></span>
+        <span>{{ tr('Nenhum anúncio ainda. Crie o primeiro abaixo.') }}</span>
+      </div>
+    {% else %}
+      <div class="order-list">
+        {% for c in painel.campanhas %}
+        <article class="order-card order-info stack-xs">
+          <div class="row-between row-top">
+            <h3><a href="/anuncios/{{ c.id }}">{{ c.nome }}</a></h3>
+            <span class="badge {% if c.status == 'ativa' %}badge-ok{% elif c.status == 'pendente_conciliacao' or c.status == 'erro' %}badge-danger{% elif c.status == 'pausada' %}badge-info{% else %}badge-warn{% endif %}">{{ c.status_rotulo | traduzir }}</span>
+          </div>
+          <p class="tnum">{{ tr('Teto total') }} <strong>{{ c.orcamento_reais | fmt_moeda_brl }}</strong> · {{ tr('acaba em {fim_iso}', fim_iso=c.fim_iso | fmt_data_curta_pt(painel.marca.fuso_horario)) }}</p>
+          <p class="small">{{ c.objetivo_rotulo | traduzir }} · {{ plural(c.variantes_count, 'anúncio', 'anúncios') }}{% if c.pagina_nome %} · {{ c.pagina_nome }}{% endif %}
+            {% if c.ajuste_pendente %}<span class="badge badge-warn">{{ tr('Mudança por levar') }}</span>{% endif %}
+            {% with origem_agente = selo_agente('anuncio', c.id) %}{% include "_selo_agente.html" %}{% endwith %}</p>
+          <div><a class="btn {{ 'btn-primary' if loop.first else 'btn-secondary' }} btn-sm" href="/anuncios/{{ c.id }}">{{ tr('Abrir') }}</a></div>
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  {% if sessao.pode_editar %}
+  <section id="novo-rascunho" class="section">
+    {# O primeiro anúncio já abre com o formulário; depois ele recolhe, para a lista ficar à vista. #}
+    {% if painel.campanhas %}<details class="panel-toggle"><summary>{{ tr('Anúncio novo') }}</summary>{% else %}<h2>{{ tr('Anúncio novo') }}</h2>{% endif %}
+    <div class="{{ 'panel-toggle-body' if painel.campanhas else 'card' }} stack-md">
+      <p class="small">{{ tr('Salvar não leva nada para a Meta.') }}</p>
+      <form method="post" action="/anuncios/criar" enctype="multipart/form-data" class="stack-md">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+
+        {% set campo_categoria = 'an-categoria' %}
+        {% include "_pergunta_categoria.html" %}
+
+        <div class="ad-form-grid">
+          <div class="field">
+            <label for="an-nome">{{ tr('Nome da campanha') }}</label>
+            <input id="an-nome" name="nome" type="text" required maxlength="160" placeholder="{{ tr('Ex.: Conversão Semana 1') }}">
+          </div>
+
+          <div class="field">
+            <label for="an-objetivo">{{ tr('Objetivo') }}</label>
+            <select id="an-objetivo" name="objetivo" required>
+              {% for slug_obj, info_obj in painel.objetivos_catalogo.items() %}
+                <option value="{{ slug_obj }}">{{ info_obj.rotulo | traduzir }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="an-pagina">{{ tr('Página do Facebook') }}</label>
+            <select id="an-pagina" name="pagina_vinculo_id">
+              {% if not cfg_esc.paginas_produto %}
+                <option value="">{{ tr('Nenhuma ligada ainda') }}</option>
+              {% else %}
+                {% for pag in cfg_esc.paginas_produto %}
+                  <option value="{{ pag.id }}">{{ pag.pagina_nome }} ({{ pag.pagina_id }}){% if pag.instagram_handle %} · {{ pag.instagram_handle }}{% endif %}</option>
+                {% endfor %}
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="an-url">{{ tr('Para onde leva (https://)') }}</label>
+            <input id="an-url" name="url_destino" type="url" required placeholder="{{ tr('https://exemplo.com.br/oferta') }}">
+          </div>
+
+          <div class="field">
+            <label for="an-orcamento">{{ tr('Teto total (R$)') }}</label>
+            <input id="an-orcamento" name="orcamento_reais" type="number" step="0.01" min="5" required placeholder="150.00">
+          </div>
+
+          <div class="field">
+            <label for="an-inicio">{{ tr('Começa em ({fuso_horario})', fuso_horario=painel.marca.fuso_horario | label_fuso) }}</label>
+            <input id="an-inicio" name="inicio" type="datetime-local" required value="{{ painel.inicio_padrao_local }}">
+          </div>
+
+          <div class="field">
+            <label for="an-fim">{{ tr('Acaba em ({fuso_horario})', fuso_horario=painel.marca.fuso_horario | label_fuso) }}</label>
+            <input id="an-fim" name="fim" type="datetime-local" required value="{{ painel.fim_padrao_local }}">
+          </div>
+
+          <div class="field">
+            <label for="an-paises">{{ tr('Países (siglas, separadas por vírgula)') }}</label>
+            <input id="an-paises" name="paises" type="text" value="BR" placeholder="{{ tr('BR') }}">
+          </div>
+
+          <div class="field">
+            <label for="an-idade-min">{{ tr('Idade mínima (18 a 65)') }}</label>
+            <input id="an-idade-min" name="idade_min" type="number" min="18" max="65" value="18">
+          </div>
+
+          <div class="field">
+            <label for="an-idade-max">{{ tr('Idade máxima (18 a 65)') }}</label>
+            <input id="an-idade-max" name="idade_max" type="number" min="18" max="65" value="65">
+          </div>
+
+          <div class="field">
+            <label for="an-publico">{{ tr('Público') }}</label>
+            <select id="an-publico" name="publico">
+              <option value="aberto">{{ tr('Aberto: só país e idade') }}</option>
+              {% for chave, item in painel.publicos_catalogo.items() %}
+                <option value="{{ chave }}">{{ item.nome }}</option>
+              {% endfor %}
+            </select>
+            <span class="small">{{ tr('Vale só para tráfego. Público por interesse é ponto de partida: a Meta pode ir além. Público de lista fica restrito a quem está nele.') }}</span>
+          </div>
+        </div>
+
+        <details class="subtle-details">
+          <summary>{{ tr('Só para vendas, cadastros ou instalação de aplicativo') }}</summary>
+          <div class="subtle-details-body ad-form-grid">
+            <div class="field">
+              <label for="an-pixel">{{ tr('Pixel ID Meta (Vendas / Leads no site)') }}</label>
+              <input id="an-pixel" name="pixel_id" type="text" inputmode="numeric" placeholder="123456789012345">
+            </div>
+            <div class="field">
+              <label for="an-evento">{{ tr('Evento de conversão (Vendas / Leads)') }}</label>
+              <select id="an-evento" name="evento">
+                <option value="">{{ tr('Selecione se usar Pixel') }}</option>
+                {% for ev_cod, ev_lbl in painel.eventos_rotulos.items() %}
+                  <option value="{{ ev_cod }}">{{ ev_lbl | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="an-app-id">{{ tr('App ID Meta (Instalações)') }}</label>
+              <input id="an-app-id" name="app_id" type="text" inputmode="numeric" placeholder="987654321098765">
+            </div>
+            <div class="field">
+              <label for="an-loja-url">{{ tr('URL da loja (App Store ou Google Play)') }}</label>
+              <input id="an-loja-url" name="loja_url" type="url" placeholder="https://play.google.com/store/apps/details?id=...">
+            </div>
+          </div>
+        </details>
+
+        <div class="stack-sm">
+          <h3>{{ tr('Imagem e texto') }}</h3>
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="v1-nome">{{ tr_html('Nome <span class="field-hint">(só você vê)</span>') }}</label>
+              <input id="v1-nome" name="v1_nome" type="text" required value="{{ tr('Criativo 01') }}">
+            </div>
+            <div class="field">
+              <label for="v1-titulo">{{ tr('Título') }}</label>
+              <input id="v1-titulo" name="v1_titulo" type="text" required maxlength="255" placeholder="{{ tr('Chamada curta do anúncio') }}">
+            </div>
+            <div class="field">
+              <label for="v1-cta">{{ tr('Botão') }}</label>
+              <select id="v1-cta" name="v1_cta">
+                {% for cta_cod, cta_lbl in painel.ctas_suportados.items() %}
+                  <option value="{{ cta_cod }}">{{ cta_lbl | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="v1-midia">{{ tr('Imagem ou vídeo') }}</label>
+              <input id="v1-midia" name="v1_midia" type="file" required accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime">
+            </div>
+            <div class="field">
+              <label for="v1-capa">{{ tr_html('Capa do vídeo <span class="field-hint">(opcional)</span>') }}</label>
+              <input id="v1-capa" name="v1_capa" type="file" accept="image/png,image/jpeg,image/webp">
+            </div>
+          </div>
+          <div class="field">
+            <label for="v1-mensagem">{{ tr('Texto') }}</label>
+            <textarea id="v1-mensagem" name="v1_mensagem" rows="2" required maxlength="2200" placeholder="{{ tr('O texto que aparece com a imagem') }}"></textarea>
+          </div>
+        </div>
+
+        <details class="subtle-details">
+          <summary>{{ tr('Testar uma segunda imagem ou texto') }}</summary>
+          <div class="subtle-details-body stack-sm">
+            <div class="ad-form-grid">
+              <div class="field">
+                <label for="v2-nome">{{ tr('Nome') }}</label>
+                <input id="v2-nome" name="v2_nome" type="text" placeholder="{{ tr('Criativo 02') }}">
+              </div>
+              <div class="field">
+                <label for="v2-titulo">{{ tr('Título') }}</label>
+                <input id="v2-titulo" name="v2_titulo" type="text" maxlength="255">
+              </div>
+              <div class="field">
+                <label for="v2-cta">{{ tr('Botão') }}</label>
+                <select id="v2-cta" name="v2_cta">
+                  {% for cta_cod, cta_lbl in painel.ctas_suportados.items() %}
+                    <option value="{{ cta_cod }}">{{ cta_lbl | traduzir }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field">
+                <label for="v2-midia">{{ tr('Imagem ou vídeo') }}</label>
+                <input id="v2-midia" name="v2_midia" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime">
+              </div>
+              <div class="field">
+                <label for="v2-capa">{{ tr('Capa do vídeo (opcional)') }}</label>
+                <input id="v2-capa" name="v2_capa" type="file" accept="image/png,image/jpeg,image/webp">
+              </div>
+            </div>
+            <div class="field">
+              <label for="v2-mensagem">{{ tr('Texto') }}</label>
+              <textarea id="v2-mensagem" name="v2_mensagem" rows="2" maxlength="2200"></textarea>
+            </div>
+          </div>
+        </details>
+
+        <div class="row-between">
+          <span></span>
+          <button type="submit" class="{{ 'btn-ink' if painel.campanhas else 'btn-primary' }}">{{ tr('Salvar rascunho') }}</button>
+        </div>
+      </form>
+
+      <details class="subtle-details">
+        <summary>{{ tr('O que ainda não dá para fazer aqui') }}</summary>
+        <div class="subtle-details-body">
+          <ul class="small">
+            {% for item in painel.objetivos_nao_suportados %}
+              <li>{{ item | em_palavras }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+    </div>
+    {% if painel.campanhas %}</details>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if painel.externas_somente_leitura %}
+  <section id="campanhas-externas" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Campanhas externas na Meta (somente leitura)') }}</h2>
+      <span class="badge">{{ tr('Não editáveis pelo Social') }}</span>
+    </div>
+    <p class="small">{{ tr('Campanhas criadas diretamente no Gerenciador de Anúncios aparecem aqui apenas para referência de medição; a edição permanece restrita às campanhas criadas neste fluxo.') }}</p>
+    <div class="table-card mt-sm">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Campanha externa') }}</th>
+            <th class="th-num">{{ tr('Investimento (30d)') }}</th>
+            <th class="th-num">{{ tr('Cliques') }}</th>
+            <th class="th-num">{{ tr('Conversões') }}</th>
+            <th>{{ tr('Gestão') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ext in painel.externas_somente_leitura %}
+          <tr>
+            <td><strong>{{ ext.campanha_nome }}</strong></td>
+            <td class="td-num tnum">{{ ext.investimento_reais | fmt_moeda_brl }}</td>
+            <td class="td-num tnum">{{ ext.cliques }}</td>
+            <td class="td-num tnum">{{ ext.conversoes | fmt_num_limpo }}</td>
+            <td><span class="badge">{{ tr('Somente leitura') }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if cfg_esc.eh_dona_conta_central and cfg_esc.pode_gerir_credencial %}
+  {% set cred = cfg_esc.credencial %}
+  <section id="gateway-central" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Gateway central de escrita Meta Ads') }}</h2>
+      <span class="badge {% if cred.ativa %}badge-ok{% else %}badge-warn{% endif %}">
+        {% if cred.ativa %}{{ tr('Credencial ads_management ativa') }}{% else %}{{ tr('Credencial de escrita desconectada') }}{% endif %}
+      </span>
+    </div>
+
+    <article class="card stack-md">
+      <p class="small">
+        {{ tr_html('Conta vinculada exclusivamente ao conector de leitura legítimo: <code>{conta_id}</code> ({conector_leitura_nome}). O conector de relatórios <code>ads_read</code> (sync 24h) permanece isolado e intocado. O token nunca é exibido após salvo.', conta_id=cfg_esc.conta_id, conector_leitura_nome=cfg_esc.conector_leitura_nome) }}
+      </p>
+
+      {% if cred.ultimo_teste_em %}
+      <div class="callout {% if cred.ultimo_teste_ok %}callout-ok{% else %}callout-danger{% endif %}">
+        <div class="callout-body">
+          <strong>{{ tr('Último teste, sem gasto ({ultimo_teste_em}):', ultimo_teste_em=cred.ultimo_teste_em | fmt_datahora) }}</strong>
+          {{ cred.ultimo_teste_detalhe | traduzir }}
+        </div>
+      </div>
+      {% endif %}
+
+      <details class="subtle-details"{% if not cred.ativa %} open{% endif %}>
+        <summary>{% if cred.ativa %}{{ tr('Trocar, testar ou apagar a chave (ads_management)') }}{% else %}{{ tr('Guardar a chave que cria anúncios (ads_management)') }}{% endif %}</summary>
+        <div class="subtle-details-body stack-md">
+          <form method="post" action="/anuncios/credencial" class="stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <input type="hidden" name="conta_id" value="{{ cfg_esc.conta_id }}">
+            <div class="ad-form-grid">
+              <div class="field">
+                <label for="cred-nome">{{ tr('Rótulo da credencial') }}</label>
+                <input id="cred-nome" name="nome" type="text" value="{{ cred.nome or tr('Escrita Meta Ads {conta}', conta=cfg_esc.conta_id) }}" maxlength="120">
+              </div>
+              <div class="field">
+                <label for="cred-token">{{ tr('Token System User com ads_management (nunca exibido)') }}</label>
+                <input id="cred-token" name="access_token" type="password" required autocomplete="new-password" placeholder="{{ tr('Cole o token dedicado de escrita') }}">
+              </div>
+            </div>
+            <div>
+              <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar credencial de escrita') }}</button>
+            </div>
+          </form>
+
+          {% if cred.ativa %}
+          <div class="row">
+            <form method="post" action="/anuncios/credencial/testar">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+              <input type="hidden" name="conta_id" value="{{ cfg_esc.conta_id }}">
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Testar conexão sem gasto') }}</button>
+            </form>
+          </div>
+
+          <form method="post" action="/anuncios/credencial/desautorizar" class="stack-xs">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <input type="hidden" name="conta_id" value="{{ cfg_esc.conta_id }}">
+            {% if cfg_esc.campanhas_ativas_conta > 0 %}
+              <p class="small text-danger">
+                <strong>{{ tr('Aviso proporcional:') }}</strong> {{ tr('existem {campanhas} nesta conta. Desautorizar interrompe o controle remoto pelo Social sem apagar histórico local; pause antes na Meta se quiser interromper gastos.', campanhas=plural(cfg_esc.campanhas_ativas_conta, 'campanha ligada ou por conferir', 'campanhas ligadas ou por conferir')) }}
+              </p>
+            {% endif %}
+            <label class="checkbox-row small">
+              <input type="checkbox" name="confirmar_desautorizacao" value="1" required>
+              <span>{{ tr('Confirmo desautorizar a credencial de escrita (os rascunhos e o histórico ficam).') }}</span>
+            </label>
+            <div>
+              <button type="submit" class="btn-danger btn-sm">{{ tr('Desautorizar credencial') }}</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+      </details>
+
+      <details class="subtle-details"{% if not cfg_esc.paginas_centrais %} open{% endif %}>
+        <summary>{{ tr('Páginas Meta autorizadas por produto ({n})', n=plural(cfg_esc.paginas_centrais|length, 'vínculo ativo', 'vínculos ativos')) }}</summary>
+        <div class="subtle-details-body stack-md">
+          {% if cfg_esc.paginas_centrais %}
+          <div class="table-card table-compact">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ tr('Página Meta') }}</th>
+                  <th>{{ tr('Instagram (opcional)') }}</th>
+                  <th>{{ tr('Produto exclusivo') }}</th>
+                  <th>{{ tr('Ação') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pv in cfg_esc.paginas_centrais %}
+                <tr>
+                  <td><strong>{{ pv.pagina_nome }}</strong> · <code>{{ pv.pagina_id }}</code></td>
+                  <td class="small">{% if pv.instagram_id %}{{ pv.instagram_handle or tr('IG') }} · <code>{{ pv.instagram_id }}</code>{% else %}—{% endif %}</td>
+                  <td>{{ pv.produto_nome }}</td>
+                  <td>
+                    {% if pv.pode_desvincular %}
+                    <form method="post" action="/anuncios/paginas/{{ pv.id }}/desvincular">
+                      <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                      <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+                      <button type="submit" class="btn-danger btn-sm">{{ tr('Desvincular') }}</button>
+                    </form>
+                    {% else %}
+                      <span class="small">{{ tr('Fora do escopo') }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
+
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('anuncios_ativos_pagina', marca=painel.marca.slug) }}">{{ tr('Escolher página autorizada na Meta') }}</a>
+        </div>
+      </details>
+    </article>
+  </section>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

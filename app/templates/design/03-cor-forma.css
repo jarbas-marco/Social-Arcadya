@@ -1,0 +1,513 @@
+/* ==========================================================================
+   Social Arcadya · Design Layer v3 — 03 Cor, Acento Único e Forma (Hairlines)
+   Acento #3730A3 exclusivo em .btn-primary (1 por tela).
+   Zero gradientes genéricos (exceto .net-instagram). Sombras só no que flutua.
+   ========================================================================== */
+
+/* Blindagem Chromium 158: conteúdo dentro de <details> fechado fora do layout */
+details:not([open]) > :not(summary) {
+  display: none !important;
+}
+
+/* Links comuns: tinta slate com sublinhado discreto, NUNCA no acento #3730A3 */
+a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--text);
+  text-decoration-color: var(--text);
+}
+.brand,
+.nav-link,
+.nav-toggle-btn,
+.pill,
+.btn,
+.jump-pill,
+.download-chip,
+.lote-mosaic,
+.lote-card-title a,
+.agenda-day,
+.agenda-card,
+.agenda-segment a,
+a.agenda-destination {
+  text-decoration: none;
+}
+
+.brand:hover,
+.breadcrumb a:hover,
+.lote-card-title a:hover,
+details.subtle-details > summary:hover,
+.car-arrow:hover {
+  color: var(--text);
+}
+
+.lote-card-title a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+/* Marca e avatares sem gradiente e sem roubar #3730A3 */
+.brand-mark {
+  background: var(--text);
+  color: #FFFFFF;
+  box-shadow: none;
+  border-radius: var(--radius-md);
+}
+
+.user-avatar,
+.mockup-avatar {
+  background: var(--subtle);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  font-weight: 700;
+}
+
+.ws-dot {
+  box-shadow: none;
+}
+
+/* Workspace metadata limpo (sem cara de dropdown falso) */
+.workspace-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+/* Navegação ativa sem #3730A3 */
+.nav-link {
+  color: var(--text-2);
+  border-radius: var(--radius-md);
+}
+
+.nav-link:hover {
+  background: var(--subtle);
+  color: var(--text);
+}
+
+.nav-link[aria-current="page"] {
+  position: relative;
+  background: var(--subtle);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.nav-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--text);
+}
+
+.nav-link[aria-current="page"] svg {
+  color: var(--text);
+  opacity: 1;
+}
+
+.nav-group-active .nav-group-label {
+  color: var(--text);
+}
+
+/* Indicador pontual de pendência na navegação */
+.nav-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.nav-dot-warn { background: var(--warn-bright); }
+.nav-dot-danger { background: var(--danger); }
+
+/* Contadores da sidebar desaturados (alerta só no que exige ação real) */
+.nav-count {
+  border: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+}
+
+.nav-count-warn { background: var(--warn-soft); color: var(--warn); }
+.nav-count-danger { background: var(--danger-soft); color: var(--danger); }
+.nav-count-info,
+.nav-count-ok,
+.nav-count-muted { background: var(--subtle); color: var(--text-2); }
+
+/* Botões: 1 único .btn-primary (#3730A3), .btn-ink (#0F172A) para ações secundárias fortes */
+button,
+.btn {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.btn-sm,
+button.btn-sm {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.btn-primary,
+button.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover,
+button.btn-primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #FFFFFF;
+}
+
+.btn-ink,
+button.btn-ink {
+  background: var(--text);
+  border-color: var(--text);
+  color: #FFFFFF;
+}
+
+.btn-ink:hover,
+button.btn-ink:hover {
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
+  color: #FFFFFF;
+}
+
+.btn-secondary,
+button.btn-secondary {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.btn-secondary:hover,
+button.btn-secondary:hover {
+  background: var(--subtle);
+  border-color: var(--border-muted);
+  color: var(--text);
+}
+
+/* Foco universal em slate neutro (Prompt 16 + 28 + 34) */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.car-step-btn:focus-visible,
+.car-thumb:focus-visible,
+.pill:focus-visible,
+.nav-toggle-input:focus-visible ~ .sidebar-mobile-bar .nav-toggle-btn {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--text);
+  box-shadow: none;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--text);
+}
+
+input[type="file"]::file-selector-button {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--subtle);
+}
+
+/* Pills e badges sem acento #3730A3 */
+.pill {
+  padding: 6px var(--space-3);
+  min-height: 36px;
+}
+
+.pill-active {
+  background: var(--text);
+  border-color: var(--text);
+  color: #FFFFFF;
+}
+
+.pill-active:hover {
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
+  color: #FFFFFF;
+}
+
+.badge-primary {
+  background: var(--subtle);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* Links-CTA secundários sem acento #3730A3 */
+.step-cta,
+.step-cta-primary,
+.lote-cta,
+.car-dl-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.step-cta:hover,
+.step-cta-primary:hover,
+.lote-cta:hover,
+.car-dl-link:hover {
+  color: var(--text);
+  text-decoration-color: var(--text);
+}
+
+/* Remoção dos gradientes genéricos e das sombras em superfícies planas */
+.auth-shell {
+  background: var(--bg);
+}
+
+.auth-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8);
+  box-shadow: none;
+}
+
+.card,
+.legal-card,
+.table-card,
+.lote-card,
+.piece-card,
+.post-mockup,
+.network-card,
+.network-wave1-rich,
+.readiness-card,
+.order-card,
+.store-chart-card,
+.step-card,
+.welcome-banner,
+.kpi-card {
+  box-shadow: none;
+}
+
+.lote-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+
+.lote-card-current {
+  border-color: var(--border-strong);
+}
+
+.mosaic-tile {
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.mosaic-video {
+  background: var(--ink-media);
+}
+
+.mosaic-play-btn {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.32);
+}
+
+.step-card-highlight {
+  background: var(--surface);
+  border-color: var(--warn-border);
+}
+
+.step-card-active {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.step-card-done {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.step-card-active .step-num {
+  background: var(--text);
+  color: #FFFFFF;
+}
+
+.welcome-banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}
+
+.spotlight-banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--text);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-6);
+}
+
+.cta-note {
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.readiness-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}
+
+.decision-dock {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--text);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  .decision-dock {
+    box-shadow: var(--shadow-float);
+  }
+}
+
+.order-card.order-info {
+  border-left-color: var(--info);
+}
+
+.jump-pill:hover,
+.car-step-btn:hover,
+.download-chip:hover {
+  border-color: var(--text);
+  background: var(--subtle);
+  color: var(--text);
+}
+
+.car-radio:nth-of-type(1):checked ~ .car-thumbs .car-thumb-1,
+.car-radio:nth-of-type(2):checked ~ .car-thumbs .car-thumb-2,
+.car-radio:nth-of-type(3):checked ~ .car-thumbs .car-thumb-3,
+.car-radio:nth-of-type(4):checked ~ .car-thumbs .car-thumb-4,
+.car-radio:nth-of-type(5):checked ~ .car-thumbs .car-thumb-5,
+.car-radio:nth-of-type(6):checked ~ .car-thumbs .car-thumb-6,
+.car-radio:nth-of-type(7):checked ~ .car-thumbs .car-thumb-7,
+.car-radio:nth-of-type(8):checked ~ .car-thumbs .car-thumb-8,
+.car-radio:nth-of-type(9):checked ~ .car-thumbs .car-thumb-9,
+.car-radio:nth-of-type(10):checked ~ .car-thumbs .car-thumb-10,
+.car-radio:nth-of-type(11):checked ~ .car-thumbs .car-thumb-11,
+.car-radio:nth-of-type(12):checked ~ .car-thumbs .car-thumb-12,
+.car-radio:nth-of-type(13):checked ~ .car-thumbs .car-thumb-13,
+.car-radio:nth-of-type(14):checked ~ .car-thumbs .car-thumb-14,
+.car-radio:nth-of-type(15):checked ~ .car-thumbs .car-thumb-15 {
+  opacity: 1;
+  border-color: var(--text);
+  box-shadow: none;
+}
+
+/* Callback URI selecionável sem corte (zera texto cortado em redes) */
+.uri-input {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  user-select: all;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+/* Classes semânticas de texto substituindo style="color:..." */
+.text-ok { color: var(--ok-hover); }
+.text-warn { color: var(--warn-hover); }
+.text-info { color: var(--info); }
+.text-danger { color: var(--danger); }
+
+/* Hairline <details> padronizado com affordance explícita */
+details.subtle-details {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+details.subtle-details.no-top-rule {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+details.subtle-details > summary,
+details.tech-details > summary,
+.agenda-v26 .agenda-extras > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  margin-left: calc(var(--space-2) * -1);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+}
+
+details.subtle-details > summary::-webkit-details-marker,
+details.tech-details > summary::-webkit-details-marker,
+.agenda-v26 .agenda-extras > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.subtle-details > summary::before,
+details.tech-details > summary::before,
+.agenda-v26 .agenda-extras > summary::before {
+  content: "▸";
+  display: inline-block;
+  color: var(--text-3);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+
+details.subtle-details[open] > summary::before,
+details.tech-details[open] > summary::before,
+.agenda-v26 .agenda-extras[open] > summary::before {
+  transform: rotate(90deg);
+  color: var(--text);
+}
+
+details.subtle-details > summary:hover,
+details.tech-details > summary:hover,
+.agenda-v26 .agenda-extras > summary:hover {
+  background: var(--subtle);
+  color: var(--text);
+}

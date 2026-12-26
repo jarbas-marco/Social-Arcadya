@@ -1,0 +1,12 @@
+<div class="field">
+  <label for="{{ campo_categoria }}">{{ tr('O anúncio fala de crédito, emprego, moradia, política ou tema social?') }}</label>
+  <select id="{{ campo_categoria }}" name="categoria_especial" required>
+    <option value="" selected disabled>{{ tr('Escolha') }}</option>
+    <option value="nenhuma">{{ tr('Não, de nenhum deles') }}</option>
+    <option value="credito">{{ tr('Sim, crédito, empréstimo, seguro ou investimento') }}</option>
+    <option value="emprego">{{ tr('Sim, vaga de emprego') }}</option>
+    <option value="moradia">{{ tr('Sim, venda ou aluguel de imóvel') }}</option>
+    <option value="politica">{{ tr('Sim, política, eleição ou tema social') }}</option>
+  </select>
+  <span class="small">{{ tr('Esses assuntos têm regra própria na Meta, e o Social não os leva. Declarar errado pode derrubar a conta.') }}</span>
+</div>

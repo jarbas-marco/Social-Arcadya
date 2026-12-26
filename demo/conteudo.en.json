@@ -1,0 +1,71 @@
+{
+  "marca": {"slug": "demonstracao-broa-sonambula", "nome": "Broa Sonâmbula (sample)"},
+  "posts": [
+    {
+      "codigo": "BROA", "titulo": "Cornmeal buns", "dia": 0, "hora": "19:00", "formato": "imagem", "midia": ["broa-de-fuba.jpg"],
+      "legenda": "A good cornmeal bun cracks on top. If it's smooth, be suspicious.\n\nOurs are made with stone-ground cornmeal, fennel seed and just a little sugar. They're great with coffee and even better with melting butter.\n\nDo you eat the crust first or save it for last?",
+      "alt": "Golden cornmeal buns on a blue plate. One is split open, showing the yellow crumb."
+    },
+    {
+      "codigo": "STORY", "titulo": "The 6 am batch is out", "dia": 1, "hora": "06:10", "formato": "story", "midia": ["story-fornada.jpg"],
+      "legenda": "The 6 am batch is out. Warm cornmeal buns on the counter, until they run out.",
+      "alt": "Tray of steaming cornmeal buns with the text: The 6 am batch is out. Warm cornmeal buns on the counter, until they run out."
+    },
+    {
+      "codigo": "GUARDAR", "titulo": "How to store bread", "dia": 1, "hora": "12:15", "formato": "carrossel", "midia": ["guardar-1.jpg", "guardar-2.jpg", "guardar-3.jpg", "guardar-4.jpg"],
+      "legenda": "Bread without preservatives needs the right spot at home.\n\n1. Eating it within 2 days? Leave it on the board, cut side down.\n2. Need it to last longer? Slice it and freeze it, with paper between the slices.\n3. When you want some, sprinkle it with water and bake it at 180 °C (about 350 °F) for 8 minutes.\n\nSave this so you can find it when the bread's already on the table.",
+      "alt": "Four slides on how to store bread: a cover, on the counter for up to 2 days, in the freezer for up to 30 days and 8 minutes in the oven to wake up the crust."
+    },
+    {
+      "codigo": "CAFE", "titulo": "Coffee, bread and butter", "dia": 2, "hora": "07:30", "formato": "imagem", "midia": ["cafe-e-manteiga.jpg"],
+      "legenda": "Pour-over coffee, a thick slice of bread and butter just about to melt.\n\nSome days that's the plan for the whole morning, and that's perfectly fine.\n\nTell us: butter all the way to the edge, or just in the middle?",
+      "alt": "Seen from above, a slice of bread with melting butter next to a mug of coffee, on a blue cloth."
+    },
+    {
+      "codigo": "ROSCA", "titulo": "Cinnamon wreath", "dia": 2, "hora": "17:00", "formato": "imagem", "midia": ["rosca-de-canela.jpg"],
+      "legenda": "Cinnamon wreath, braided by hand, with sugar that crackles when you bite in.\n\nOrder by 10 a.m., pick it up the same day.\n\nServes eight. Or four, no judgment.",
+      "alt": "Shiny braided wreath with cinnamon and sugar crystals, in a dark round pan.",
+      "ajuste": "The photo looks great. Just take out “pick it up the same day”: the wreath is made to order, with one day's notice. Fix that and send it back to me."
+    },
+    {
+      "codigo": "MASSA", "titulo": "From dough to butter", "dia": 3, "hora": "19:00", "formato": "reels", "midia": ["da-massa-a-manteiga.mp4"],
+      "legenda": "11 p.m.: the dough rests.\n4 a.m.: the oven wakes up.\n6 a.m.: all it needs is butter.\n\nWhile the city sleeps, we work. That's where the bakery got its name: Broa Sonâmbula, the sleepwalking bun.",
+      "alt": "Video in three scenes: raw dough in a basket, bread in a wood-fired oven and the loaf cut in half."
+    },
+    {
+      "codigo": "OSWALDO", "titulo": "The starter has a name", "dia": 4, "hora": "08:30", "formato": "imagem", "midia": ["fermento.jpg"],
+      "legenda": "Meet Oswaldo. He's six years old, lives in a jar and eats flour twice a day.\n\nHe's our sourdough starter: flour, water and patience. Every loaf we make starts with him.\n\nDoes yours have a name too? Tell us below. We won't think it's weird.",
+      "alt": "Glass jar full of bubbly sourdough starter, covered with a cloth tied with string."
+    },
+    {
+      "codigo": "FOCACCIA", "titulo": "Noon focaccia", "dia": 5, "hora": "12:15", "formato": "imagem", "midia": ["focaccia.jpg"],
+      "legenda": "Focaccia is for eating with your hands, with a napkin close by.\n\nRoasted cherry tomatoes, rosemary, coarse salt and olive oil we don't skimp on. The dough rests for 24 hours before it goes into the pan.\n\nReady at noon, by the slice or whole.",
+      "alt": "Focaccia with tomato and rosemary on the baking tray, with one piece lifted to show the airy crumb."
+    },
+    {
+      "codigo": "ONTEM", "titulo": "Yesterday's bread", "dia": 5, "hora": "18:00", "formato": "imagem", "midia": ["pao-de-ontem.jpg"],
+      "legenda": "Yesterday's bread isn't leftovers. It's toast waiting its turn.\n\nGrill both sides, rub them with a garlic clove and top with chopped tomato, basil and olive oil. That's dinner.\n\nHow do you give bread a second chance?",
+      "alt": "Two slices of toast with chopped tomato and basil on a blue plate."
+    },
+    {
+      "codigo": "PAO", "titulo": "The 4 a.m. loaf", "dia": 6, "hora": "08:30", "formato": "imagem", "midia": ["pao-da-madrugada.jpg"],
+      "legenda": "At four in the morning, there's only one sound on this street: crust crackling.\n\nFlour, water, salt and 18 hours of rest. After that, all it takes is a hot oven and someone who's awake.\n\nEarly birds take it home still warm.",
+      "alt": "Steaming round loaf with a cracked crust, with the blue pre-dawn sky in the window and the oven glowing in the background."
+    }
+  ],
+  "anuncio": {
+    "nome": "Night Owl Club", "objetivo": "trafego", "url_destino": "https://broa-sonambula.example/clube",
+    "teto_centavos": 30000, "comeca": {"dia": 2, "hora": "08:00"}, "termina": {"dia": 9, "hora": "22:00"},
+    "idade_min": 25, "idade_max": 55,
+    "variantes": [
+      {
+        "nome": "Basket at the door", "midia": "anuncio-cesta.jpg", "cta": "SUBSCRIBE", "titulo": "Fresh bread at your door",
+        "mensagem": "Imagine opening your door and finding the bread already there.\n\nWith the Night Owl Club, your basket arrives every week with a crusty loaf and six cornmeal buns. You choose the day, and you can pause whenever you like."
+      },
+      {
+        "nome": "Set table", "midia": "anuncio-mesa.jpg", "cta": "SUBSCRIBE", "titulo": "Breakfast is taken care of",
+        "mensagem": "A good breakfast starts the night before. Leave that part to us.\n\nJoin the Night Owl Club and get fresh bread and buns, ready for the table."
+      }
+    ]
+  }
+}

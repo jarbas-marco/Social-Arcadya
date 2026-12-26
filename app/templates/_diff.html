@@ -1,0 +1,19 @@
+{# Texto com o que saiu riscado e o que entrou marcado. Sem espaço nem quebra além dos do próprio texto. #}
+{% macro diff(tokens) -%}
+{%- for t in tokens -%}
+{%- if t.op == 'del' -%}<del class="diff-del">{{ t.txt }}</del>{{ ' ' if not loop.last and loop.nextitem.op == 'ins' }}
+{%- elif t.op == 'ins' -%}<ins class="diff-ins">{{ t.txt }}</ins>
+{%- else -%}{{ t.txt }}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}
+
+{% macro trecho(tokens) -%}
+{%- for t in tokens -%}
+{{ ' ' if not loop.first }}
+{%- if t.op == 'del' -%}<del class="diff-del">{{ t.txt }}</del>
+{%- elif t.op == 'ins' -%}<ins class="diff-ins">{{ t.txt }}</ins>
+{%- else -%}{{ t.txt }}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}

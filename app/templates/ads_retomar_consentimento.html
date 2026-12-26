@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Concluir conexão') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page"><h1>{{ tr('Concluir conexão de anúncios') }}</h1>
+<p>{{ tr('Você voltou ao Social. Continue para conferir a conta autorizada. Nenhum anúncio será criado ou ativado.') }}</p>
+<form method="post" action="{{ destino }}">
+{% for nome,valor in campos.items() %}<input type="hidden" name="{{ nome }}" value="{{ valor }}">{% endfor %}
+<button class="btn btn-primary" type="submit">{{ tr('Continuar no Social') }}</button></form></main>
+{% endblock %}

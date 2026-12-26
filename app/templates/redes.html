@@ -1,0 +1,373 @@
+{% extends "layout.html" %}
+{% from "_network_icons.html" import network_icon, network_badge %}
+{% block title %}{{ tr('Redes sociais') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set tem_contas = contas_marca|length > 0 %}
+{% macro escolher_marca(id) -%}
+  <div class="field">
+    <label for="{{ id }}">{{ tr('Marca') }}</label>
+    <select id="{{ id }}" name="marca" required>
+      {% if marcas|length > 1 %}<option value="" selected disabled>{{ tr('Escolha a marca') }}</option>{% endif %}
+      {% for m in marcas %}<option value="{{ m.slug }}">{{ m.nome }}</option>{% endfor %}
+    </select>
+  </div>
+{%- endmacro %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Redes sociais') }}</h1>
+    </div>
+    <div class="page-head-actions">
+      {% if tem_contas %}
+        <a class="btn btn-primary btn-sm" href="#conectar">{{ tr('Conectar outra conta') }}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+  {% if not disponivel %}
+    <div class="callout callout-warn" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div class="callout-body">{{ tr('Não foi possível consultar o Postiz agora. O Instagram e o modo manual continuam operando.') }}</div>
+    </div>
+  {% endif %}
+
+  {% if eh_administrador(sessao) %}
+  <section id="midia" class="card card-compact stack-sm mb-md">
+    <h2 class="h3">{{ tr('Endereço de mídia') }}</h2>
+    {% if aviso_midia %}<div class="callout callout-{{ aviso_midia[0] }} mb-0" role="status"><div class="callout-body">{{ aviso_midia[1] | traduzir }}</div></div>{% endif %}
+    {% if midia_base_url %}
+      <p class="small">{{ tr('O Instagram busca as fotos e os vídeos aprovados em') }} <code>{{ midia_base_url }}</code>.{% if midia_separada %} {{ tr('Esse endereço não mostra o painel.') }}{% endif %}</p>
+      <form method="post" action="/redes/midia/testar">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <button type="submit" class="btn-secondary btn-sm">{{ tr('Testar endereço de mídia') }}</button>
+      </form>
+    {% else %}
+      <p class="small">{{ tr_html('Ainda não configurado. Sem ele o Instagram não publica; o modo manual funciona. Siga o passo 6 de <code>docs/conectar-instagram.md</code>.') }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="stack-md">
+    <div class="section-head mb-0">
+      <h2>{{ tr('Contas vinculadas') }}</h2>
+    </div>
+
+      <p class="meta">{{ tr_html('Você pode ter vários perfis da mesma rede na mesma marca. Autorize cada perfil separadamente. Para agendar em vários, abra <a href="{url_for}">Publicação</a>.', url_for=url_for('publicacao', marca=marca_atual)) }}</p>
+    {% if not contas_marca %}
+      <div class="welcome-banner">
+        <div class="welcome-banner-icons">
+          {{ network_icon('instagram', 'lg') }}
+        </div>
+        <div class="welcome-banner-body">
+          <h3>{{ tr('Nenhuma conta vinculada') }}</h3>
+          <p>{{ tr('Conecte o Instagram abaixo ou ative uma conta em modo manual assistido.') }}</p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="#conectar">{{ tr('Conectar Instagram ↓') }}</a>
+      </div>
+    {% else %}
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Marca') }}</th>
+              <th>{{ tr('Rede') }}</th>
+              <th>{{ tr('Conta') }}</th>
+              <th>{{ tr('Modo') }}</th>
+              <th>{{ tr('Status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for c in contas_marca %}
+            <tr>
+              <td><strong>{{ c.marca_nome }}</strong></td>
+              <td>{{ network_badge(c.rede_slug) }}</td>
+              <td>{{ c.nome }} <span class="small">· #{{ c.id }}</span></td>
+              <td>
+                <span class="badge {% if c.modo == 'automatico' %}badge-ok{% else %}badge-info{% endif %}">
+                  {{ c.modo | label_modo }}
+                </span>
+              </td>
+              <td>
+                {% if c.estado_vinculo == 'desconectada' %}
+                  <span class="badge badge-warn">{{ tr('Desconectada') }}</span>
+                {% elif c.estado_vinculo == 'confirmada' %}
+                  <span class="badge badge-ok">{{ tr('Conexão confirmada') }}</span>
+                {% elif c.estado_vinculo == 'manual' %}
+                  <span class="badge badge-info">{{ tr('Sem conexão automática') }}</span>
+                {% else %}
+                  <span class="badge badge-warn">{{ tr('Vínculo preservado') }} · {{ tr('conexão a conferir') }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>{{ tr('Conectar uma rede') }}</h2>
+    </div>
+
+    <div id="conectar" class="stack-md">
+      <div>
+        {% for r in catalogo_redes if not r.experimental %}
+          {% set ig_uni = apps_nativos.get('instagram-unified') %}
+          {% set passo_txt = tr('Unified Login configurado') if (ig_uni and ig_uni.configured) else tr('Token ou Unified Login') %}
+          <article class="network-card network-wave1-rich">
+            <div class="stack-md">
+              <div class="row-between row-top">
+                <div class="row row-gap-md">
+                  {{ network_icon(r.slug, 'lg') }}
+                  <div class="stack-xs">
+                    <div class="row">
+                      <h3>{{ r.nome }}</h3>
+                      <span class="badge badge-ok">{{ r.modo_efetivo | label_modo }}</span>
+                    </div>
+                    <span class="small tnum">{% if r.max_duration_seconds %}{{ tr('Vídeo até {max_duration_seconds}s', max_duration_seconds=r.max_duration_seconds) }}{% endif %}</span>
+                  </div>
+                </div>
+                <span class="badge {% if ig_uni and ig_uni.configured %}badge-ok{% else %}badge-primary{% endif %}">{{ passo_txt | traduzir }}</span>
+              </div>
+
+              <p class="meta">
+                {{ r.formatos | map('label_formato') | join(', ') }}{% if r.requires_jpeg_for_png %} · {{ tr('PNG → JPEG') }}{% endif %}
+              </p>
+
+                <p class="small">{{ tr('Stories em contas comerciais: 1 imagem ou 1 vídeo por post, com texto no próprio arquivo.') }}</p>
+                <details class="subtle-details"{% if not tem_contas %} open{% endif %}>
+                  <summary>{{ tr('Conectar com token ou Unified Login') }}</summary>
+                  <div class="subtle-details-body stack-md">
+                    <div class="subpanel stack-sm">
+                      <div class="stack-xs">
+                        <strong>{{ tr('Conectar com token da Meta') }}</strong>
+                        <span class="small">{{ tr('Salvo com proteção local; não volta a ser exibido.') }}</span>
+                      </div>
+                      <form method="post" action="/redes/instagram-unified/token" class="stack-sm" autocomplete="off">
+                        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                        {{ escolher_marca('ig-tok-marca') }}
+                        <div class="field">
+                          <label for="ig-tok-valor">{{ tr('Token da Meta') }}</label>
+                          <input id="ig-tok-valor" name="access_token" type="password" autocomplete="new-password" required maxlength="2048" spellcheck="false" placeholder="{{ tr('EAA... ou IGA...') }}">
+                        </div>
+                        <div class="field">
+                          <label for="ig-tok-uid">{{ tr('ID da conta Instagram') }}</label>
+                          <input id="ig-tok-uid" name="ig_user_id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="32" spellcheck="false" placeholder="{{ tr('Detecta automaticamente se vazio') }}">
+                        </div>
+                        <div class="actions">
+                          <button type="submit" class="{{ 'btn-ink' if tem_contas else 'btn-primary' }} btn-sm">{{ tr('Conectar Instagram') }}</button>
+                        </div>
+                      </form>
+                    </div>
+
+                    <div class="stack-sm">
+                      <strong>{{ tr_html('Unified Login (<code>config_id</code>)') }}</strong>
+                      {% if painel_local %}<p class="small">{{ tr('Este caminho precisa do painel num domínio com HTTPS. No seu computador, use o token acima.') }}</p>{% endif %}
+                      <ol class="wave1-steps">
+                        <li>
+                          <div class="wave1-step-content">
+                            <strong>{{ tr('1. Abrir aplicativo no Meta Developers') }}</strong>
+                            {% if r.console_url %}
+                              <div>
+                                <a class="btn btn-secondary btn-sm" href="{{ r.console_url }}" target="_blank" rel="noreferrer">{{ tr('Abrir Meta Developers ↗') }}</a>
+                              </div>
+                            {% endif %}
+                          </div>
+                        </li>
+                        <li>
+                          <div class="wave1-step-content">
+                            <strong>{{ tr('2. Cadastrar Callback URI') }}</strong>
+                            <code class="uri-input" aria-label="{{ tr('Callback URI Unified Login do Instagram') }}">{{ callback_ig_unified }}</code>
+                          </div>
+                        </li>
+                        <li>
+                          <div class="wave1-step-content">
+                            <strong>{{ tr('3. Autorizar conta') }}</strong>
+                            {% if ig_uni and ig_uni.configured %}
+                              <form method="post" action="/redes/instagram-unified/conectar" class="row">
+                                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                                {{ escolher_marca('ig-oauth-marca') }}
+                                <button type="submit" class="btn-ink btn-sm">{{ tr('Conectar via Unified Login') }}</button>
+                              </form>
+                            {% else %}
+                              <p class="small">{{ tr_html('Salve App ID, Secret e <code>config_id</code> abaixo.') }}</p>
+                            {% endif %}
+                          </div>
+                        </li>
+                      </ol>
+                    </div>
+                  </div>
+                </details>
+            </div>
+
+            <details class="subtle-details">
+              <summary>
+                {{ tr('Atualizar aplicativo Unified Login') if (ig_uni and ig_uni.configured) else tr('Configurar aplicativo Unified Login') }}
+              </summary>
+              <div class="subtle-details-body stack-sm">
+                {% if r.observacao_review %}
+                  <p>{{ r.observacao_review | traduzir }}</p>
+                {% endif %}
+
+                  {% if sessao.administrador %}
+                  <form method="post" action="/redes/instagram-unified/aplicativo" class="stack-sm" autocomplete="off">
+                    <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                    <div class="field">
+                      <label for="ig-uni-app-id">{{ tr('Meta App ID') }}</label>
+                      <input id="ig-uni-app-id" name="app_id" type="text" required maxlength="512" spellcheck="false" autocapitalize="none">
+                    </div>
+                    <div class="field">
+                      <label for="ig-uni-app-secret">{{ tr('Meta App Secret') }}</label>
+                      <input id="ig-uni-app-secret" name="app_secret" type="password" autocomplete="new-password" required maxlength="512">
+                    </div>
+                    <div class="field">
+                      <label for="ig-uni-config-id">{{ tr_html('Configuration ID (<code>config_id</code>)') }}</label>
+                      <input id="ig-uni-config-id" name="config_id" type="text" inputmode="numeric" pattern="[0-9]+" required maxlength="64" spellcheck="false">
+                    </div>
+                    <p class="small">{{ tr_html('Gravado em arquivo privado (<code>0600</code>). O segredo não volta a aparecer.') }}</p>
+                    <div class="actions">
+                      <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar aplicativo Unified Login') }}</button>
+                    </div>
+                  </form>
+                  {% else %}
+                  <p>{{ tr('O aplicativo vale para todas as marcas. Só o administrador pode cadastrar ou trocar.') }}</p>
+                  {% endif %}
+              </div>
+            </details>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="section-sm">
+      <details id="experimentais" class="panel-toggle">
+        <summary>{{ tr('Redes experimentais') }} · {{ tr('Postiz ligado') if postiz_ligado else tr('desligadas') }}</summary>
+        <div class="panel-toggle-body stack-md">
+          <p class="meta">{{ tr_html('Estas redes dependem do <a href="https://github.com/gitroomhq/postiz-app" target="_blank" rel="noreferrer">Postiz</a>, instalado à parte, e nunca publicaram por aqui.') }} {% if postiz_ligado %}{{ tr('As chaves de cada rede ficam no seu Postiz.') }}{% else %}{{ tr('Sem ele, ficam desligadas. O modo manual funciona em todas.') }}{% endif %}</p>
+          <div class="grid-redes-compact">
+            {% for r in catalogo_redes if r.experimental %}
+              {% set p = r.provedor %}
+              <article class="network-card">
+                <div class="stack-sm">
+                  <div class="row-between">
+                    <div class="row-nowrap">
+                      {{ network_icon(r.slug, 'md') }}
+                      <h3>{{ r.nome }}</h3>
+                    </div>
+                    <div class="row">
+                      <span class="badge badge-warn">{{ tr('Experimental') }}</span>
+                      <span class="badge">{% if not p %}{{ tr('Só manual') }}{% elif not r.ligada %}{{ tr('Desligada') }}{% else %}{{ r.modo_efetivo | label_modo }}{% endif %}</span>
+                    </div>
+                  </div>
+
+                  <p class="meta">
+                    {{ r.formatos | map('label_formato') | join(', ') }}{% if r.requires_jpeg_for_png %} · {{ tr('PNG → JPEG') }}{% endif %}{% if r.max_duration_seconds %} · {{ tr('vídeo até {max_duration_seconds}s', max_duration_seconds=r.max_duration_seconds) }}{% endif %}
+                  </p>
+
+                  {% if p and r.is_between_steps and p != "youtube" %}
+                    <p class="small text-warn">{{ tr('Conexão automática indisponível. Falta a etapa para escolher e confirmar a Página; o consentimento não será iniciado por esta tela.') }}</p>
+                  {% elif r.ligada and r.requer_autorizacao_gasto and r.modo_efetivo != 'automatico' %}
+                    <p class="small text-warn">{{ tr_html('A API é paga. Só publica sozinha com <code>SOCIAL_AUTORIZAR_GASTO_X=1</code>.') }}</p>
+                  {% elif r.ligada and r.modo_efetivo == 'automatico' %}
+                    <form method="post" action="/redes/{{ p }}/conectar" class="stack-sm">
+                      <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                      {{ escolher_marca('oauth-' ~ p ~ '-marca') }}
+                      <button type="submit" class="btn-ink btn-sm">{{ tr('Conectar conta {nome}', nome=r.nome) }}</button>
+                    </form>
+                  {% endif %}
+                </div>
+
+                <details class="subtle-details">
+                  <summary>{{ tr('Detalhes técnicos') }}</summary>
+                  <div class="subtle-details-body stack-sm">
+                    {% if r.observacao_review %}
+                      <p>{{ r.observacao_review | traduzir }}</p>
+                    {% endif %}
+                    {% if r.callback_url %}
+                      <div class="stack-xs">
+                        <span>{{ tr('Callback URI') }}{% if r.console_url %} (<a href="{{ r.console_url }}" target="_blank" rel="noreferrer">{{ tr('console de {nome}', nome=r.nome) }}</a>){% endif %}:</span>
+                        <code class="uri-input" aria-label="{{ tr('Callback URI de {nome}', nome=r.nome) }}">{{ r.callback_url }}</code>
+                      </div>
+                      <p class="small">{{ tr('Chaves no Postiz:') }} <code>{{ r.env_keys | join(', ') }}</code>.</p>
+                    {% endif %}
+                    {% if p == 'tiktok-business' and r.ligada %}
+                      {% if sessao.administrador %}
+                      <form method="post" action="/redes/tiktok-business/verificar-dominio" enctype="multipart/form-data" class="stack-sm">
+                        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                        <div class="field">
+                          <label for="assinatura">{{ tr('Arquivo .txt de verificação ({public_host})', public_host=public_host) }}</label>
+                          <input id="assinatura" type="file" name="assinatura" accept=".txt,text/plain" required>
+                        </div>
+                        <div class="actions">
+                          <button type="submit" class="btn-secondary btn-sm">{{ tr('Disponibilizar verificação') }}</button>
+                        </div>
+                      </form>
+                      {% endif %}
+                      {% if assinatura %}
+                        <p class="small"><a href="/{{ assinatura }}">{{ tr('Conferir {assinatura}', assinatura=assinatura) }}</a></p>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </details>
+              </article>
+            {% endfor %}
+          </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="section stack-md">
+    <details class="panel-toggle"{% if not tem_contas %} open{% endif %}>
+      <summary>{{ tr('Ativar conta manual assistida') }}</summary>
+      <div class="panel-toggle-body">
+        <form method="post" action="/redes/contas/manual" class="stack-md">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <p class="meta">{{ tr('Cadastre um perfil por vez. Use sempre o mesmo @perfil para não duplicar a conta. O modo manual prepara o material, mas não publica na rede.') }}</p>
+          <div class="form-row-3">
+            <div class="field">
+              <label for="vm-marca">{{ tr('Marca') }}</label>
+              <select id="vm-marca" name="marca" required>
+                {% if marcas|length > 1 %}<option value="" selected disabled>{{ tr('Escolha a marca') }}</option>{% endif %}
+                {% for m in marcas %}<option value="{{ m.slug }}">{{ m.nome }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="vm-rede">{{ tr('Rede') }}</label>
+              <select id="vm-rede" name="rede" required>
+                <optgroup label="{{ tr('Manual assistida (recomendado)') }}">
+                  {% for r in catalogo_redes | sort(attribute='slug') if r.modo_efetivo == 'manual_assistido' %}
+                    <option value="{{ r.slug }}">{{ r.nome }} — {{ r.modo_efetivo | label_modo }}</option>
+                  {% endfor %}
+                </optgroup>
+                <optgroup label="{{ tr('Demais redes (também aceitam modo manual)') }}">
+                  {% for r in catalogo_redes if r.modo_efetivo != 'manual_assistido' %}
+                    <option value="{{ r.slug }}">{{ r.nome }} — {{ r.modo_efetivo | label_modo }}</option>
+                  {% endfor %}
+                </optgroup>
+              </select>
+            </div>
+            <div class="field">
+              <label for="vm-nome">{{ tr('Nome ou @perfil') }}</label>
+              <input id="vm-nome" name="nome" type="text" required maxlength="120" placeholder="{{ tr('ex.: @cafe.aurora') }}">
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn-ink">{{ tr('Ativar modo manual assistido') }}</button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+
+  </section>
+</main>
+{% endblock %}

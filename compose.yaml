@@ -1,0 +1,85 @@
+name: social-arcadya
+
+x-social: &social
+  image: social-arcadya:local
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:mode=1777,size=512m"]
+  volumes: ["dados:/dados", "saida:/saida"]
+  environment:
+    SOCIAL_SAIDA_DIR: /saida
+    SOCIAL_PUBLIC_URL: ${SOCIAL_PUBLIC_URL:-http://127.0.0.1:${SOCIAL_PORTA:-3147}}
+    SOCIAL_MEDIA_PUBLIC_URL: ${SOCIAL_MEDIA_PUBLIC_URL:-}
+    SOCIAL_MARCA_CENTRAL: ${SOCIAL_MARCA_CENTRAL:-minha-marca}
+    SOCIAL_RESPONSAVEL: ${SOCIAL_RESPONSAVEL:-}
+    SOCIAL_IDIOMA: ${SOCIAL_IDIOMA:-}
+    SOCIAL_PROXIES_CONFIAVEIS: ${SOCIAL_PROXIES_CONFIAVEIS:-}
+    SOCIAL_REDIRECT_HOSTS: ${SOCIAL_REDIRECT_HOSTS:-}
+    SOCIAL_POSTIZ_URL: ${SOCIAL_POSTIZ_URL:-}
+    SOCIAL_AUTORIZAR_GASTO_X: ${SOCIAL_AUTORIZAR_GASTO_X:-}
+
+services:
+  painel:
+    <<: *social
+    # Teto de memória: dois envios de 120 MB ao mesmo tempo cabem; passou disso, só este serviço reinicia.
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    build: { context: ., target: final }
+    # Só esta máquina alcança o painel. Para usar um domínio, ponha um proxy com HTTPS na frente.
+    ports: ["127.0.0.1:${SOCIAL_PORTA:-3147}:3147"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:3147/saude', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  # Porta só de mídia: é ela, e nunca o painel, que você liga a um túnel para o Instagram buscar a foto.
+  # Imagem, rede e volume próprios: não enxerga o banco, as chaves nem o painel. Só lê a pasta de saída,
+  # onde ficam por minutos as cópias do que está sendo publicado.
+  midia:
+    image: social-arcadya-midia:local
+    build: { context: ., target: midia }
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    memswap_limit: 128m
+    pids_limit: 64
+    volumes: ["saida:/saida:ro"]
+    networks: [porta]
+    ports: ["127.0.0.1:${SOCIAL_MEDIA_PORTA:-3148}:3148"]
+    depends_on:
+      painel: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client as h; c = h.HTTPConnection('127.0.0.1', 3148, timeout=3); c.request('HEAD', '/'); raise SystemExit(c.getresponse().status != 404)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  trabalhador:
+    <<: *social
+    mem_limit: 1g
+    memswap_limit: 1g
+    command: ["python", "-m", "app.cli", "trabalhador"]
+    depends_on:
+      painel: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.trabalhador"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      start_interval: 2s
+
+volumes:
+  dados:
+  saida:
+
+networks:
+  porta:

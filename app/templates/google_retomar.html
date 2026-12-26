@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% set no_shell = true %}
+{% block title %}{{ tr('Concluir conexão') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="auth-shell">
+  <div class="auth-card stack-md">
+    <h1>{{ tr('Falta um passo') }}</h1>
+    <p>{{ tr('O Google respondeu. Toque para concluir a conexão no painel.') }}</p>
+    <form method="get" action="{{ destino }}">
+      <input type="hidden" name="retorno_local" value="1">
+      {% for nome, valor in campos.items() %}<input type="hidden" name="{{ nome }}" value="{{ valor }}">{% endfor %}
+      <button type="submit" class="btn-primary btn-block">{{ tr('Concluir') }}</button>
+    </form>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% macro etiqueta(destino) -%}
+  <span class="agenda-place {{ destino.tipo }}">{{ destino.formato | traduzir }}</span>
+{%- endmacro %}
+
+{% macro horario(destino) -%}
+  {% if destino.hora %}
+    <time>{{ destino.hora }}</time>{% if not destino.ordem %} {{ tr('prevista') }}{% endif %}
+  {% elif destino.dia_previsto %}
+    {{ destino.dia_previsto.isoformat() | fmt_data_curta_pt }} · {{ tr('horário a definir') }}
+  {% elif destino.ordem %}
+    {{ tr('Sem horário fixo') }}
+  {% else %}
+    {{ tr('Data e hora a definir') }}
+  {% endif %}
+{%- endmacro %}
+
+{% macro estado(destino) -%}
+  <span class="agenda-state {{ destino.status }}">{{ destino.rotulo | para_quem_ve }}</span>
+{%- endmacro %}
+
+{% macro card(cartao, destinos, sem_horario=false) -%}
+  <a class="agenda-card" href="{{ agenda_url(item=cartao.principal.item, destino=cartao.principal.id, sem_horario='1' if sem_horario else none, _anchor='dia-agenda') }}"{% if calendario.publicacao == cartao.id and calendario.sem_horario_ativo == sem_horario %} aria-current="true"{% endif %}>
+    {% if cartao.sequencia %}
+      <span class="agenda-card-line"><strong>{{ cartao.sequencia.pauta }}</strong> · {{ plural(cartao.sequencia.total, 'Story', 'Stories') }}</span>
+    {% endif %}
+    {% for destino in (cartao.linhas if cartao.sequencia else destinos) %}
+      <span class="agenda-card-line">{{ etiqueta(destino) }} <span>{{ horario(destino) }}</span> {{ estado(destino) }}</span>
+    {% endfor %}
+  </a>
+{%- endmacro %}
+
+{% macro lote_url(cartao, destino, sem_horario=false, modo=none, slide=none) -%}
+  {{ url_for('lote_detalhe', lote_id=cartao.lote, revisao=cartao.revisao,
+       voltar_agenda=agenda_url(item=cartao.id, destino=destino.id, sem_horario='1' if sem_horario else none,
+                                previa=modo, slide=slide, _anchor='previa-peca'),
+       _anchor='peca-' ~ cartao.codigo) }}
+{%- endmacro %}
+
+{% set cal = calendario %}
+<header class="agenda-head">
+  <h1>{{ cal.periodo }}</h1>
+  <div class="agenda-tools">
+    <nav aria-label="{{ tr('Navegar no calendário') }}">
+      <a class="btn btn-secondary btn-sm agenda-arrow" href="{{ agenda_url(dia=cal.anterior.isoformat()) }}" aria-label="{{ tr('Período anterior') }}">‹</a>
+      <a class="btn btn-secondary btn-sm" href="{{ agenda_url(dia=cal.hoje.isoformat()) }}">{{ tr('Hoje') }}</a>
+      <a class="btn btn-secondary btn-sm agenda-arrow" href="{{ agenda_url(dia=cal.proximo.isoformat()) }}" aria-label="{{ tr('Próximo período') }}">›</a>
+    </nav>
+    <nav class="agenda-segment" aria-label="{{ tr('Visão do calendário') }}">
+      <a href="{{ agenda_url(visao='semana') }}"{% if cal.visao == 'semana' %} aria-current="true"{% endif %}>{{ tr('Semana') }}</a>
+      <a href="{{ agenda_url(visao='mes') }}"{% if cal.visao == 'mes' %} aria-current="true"{% endif %}>{{ tr('Mês') }}</a>
+    </nav>
+    <form class="agenda-filters" action="{{ url_for('agenda') }}" method="get" aria-label="{{ tr('Filtros da agenda') }}">
+      <input type="hidden" name="visao" value="{{ cal.visao }}">
+      <input type="hidden" name="dia" value="{{ cal.dia.isoformat() }}">
+      {% if marcas | length > 1 %}
+        <select name="marca" aria-label="{{ tr('Marca') }}">
+          <option value="">{{ tr('Todas as marcas') }}</option>
+          {% for m in marcas %}<option value="{{ m.slug }}"{% if m.slug == marca_ativa %} selected{% endif %}>{{ m.nome }}</option>{% endfor %}
+        </select>
+      {% elif marca_ativa %}
+        <input type="hidden" name="marca" value="{{ marca_ativa }}">
+      {% endif %}
+      <select name="rede" aria-label="{{ tr('Rede') }}">
+        <option value="">{{ tr('Todas as redes') }}</option>
+        {% for r in catalogo_redes %}<option value="{{ r.slug }}"{% if r.slug == rede_ativa %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-secondary btn-sm" type="submit">{{ tr('Filtrar') }}</button>
+    </form>
+  </div>
+</header>
+
+<nav class="agenda-days{% if cal.visao == 'mes' %} agenda-month{% endif %}" aria-label="{{ tr('Selecionar dia') }}">
+  {% for dia in cal.grade %}
+    <a class="agenda-day{% if dia.fora_mes %} agenda-day-outside{% endif %}{% if dia.data == cal.hoje %} agenda-day-today{% endif %}"
+       href="{{ agenda_url(dia=dia.data.isoformat()) }}"
+       {% if dia.data == cal.dia %}aria-current="date"{% endif %}
+       aria-label="{{ dia.rotulo }} · {{ plural(dia.total, 'post', 'posts') }}">
+      <span class="agenda-day-head"><span>{{ dia.dia_curto }}</span><strong>{{ dia.data.day }}</strong></span>
+      {% if cal.visao == 'semana' %}
+        {% for destino in dia.itens %}
+          <span class="agenda-mini"><i class="agenda-dot {{ destino.status }}"></i>{{ destino.hora }} <span>· {{ destino.formato | traduzir }}</span></span>
+        {% endfor %}
+        {% if dia.total > 3 %}<small>+{{ dia.total - 3 }}</small>{% endif %}
+      {% elif dia.total %}
+        <small>{{ plural(dia.total, 'post', 'posts') }}</small>
+      {% endif %}
+    </a>
+  {% endfor %}
+</nav>
+
+<section class="agenda-day-flow" id="dia-agenda" aria-labelledby="dia-agenda-titulo">
+  <div class="agenda-day-title">
+    <h2 id="dia-agenda-titulo">{{ cal.dia_rotulo }}</h2>
+    <span>{{ fuso_agenda }}</span>
+  </div>
+
+  {% if cal.grupos.programadas or not (cal.grupos.revisoes or cal.grupos.outros) %}
+  <div class="agenda-dispatch">
+    {% if cal.grupos.programadas %}
+      <h3>{{ tr('Sai hoje') if cal.dia == cal.hoje else tr('Programado para o dia') }}</h3>
+      {% for cartao in cal.grupos.programadas %}
+        {{ card(cartao, cartao.destinos | selectattr('grupo', 'equalto', 'programadas')) }}
+      {% endfor %}
+    {% else %}
+      <span class="agenda-muted">{{ tr('Nada neste dia.') }}</span>
+      {% if cal.proxima_para_aprovar %}
+        {% set data, hora, titulo = cal.proxima_para_aprovar %}
+        <p><a class="btn {{ 'btn-primary' if sessao.pode_decidir else 'btn-secondary' }}" href="{{ agenda_url(dia=data.isoformat(), _anchor='dia-agenda') }}">{{ tr('Próximo para aprovar: {dia}', dia=data.isoformat() | fmt_data_curta_pt) }}{% if hora %} · {{ hora | replace(':', 'h') }}{% endif %} →</a></p>
+      {% endif %}
+      {% if cal.proxima_programada %}
+        {% set data, hora, rede = cal.proxima_programada %}
+        <a class="agenda-next" href="{{ agenda_url(dia=data.isoformat(), _anchor='dia-agenda') }}">{{ tr('Próxima: {dia}', dia=data.isoformat() | fmt_data_curta_pt) }} · {{ hora }} · {{ rede }} →</a>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if cal.grupos.revisoes or cal.revisoes_mistas %}
+    <div class="agenda-reviews">
+      <h3>{{ tr('Esperando o seu ok') if sessao.pode_decidir else tr('Esperando o ok') }}</h3>
+      {% for rede, cartoes in cal.grupos.revisoes | groupby('principal.rede_nome') %}
+        <section class="agenda-review-group">
+          <h4>{{ rede }}</h4>
+          <div class="agenda-cards">
+            {% for cartao in cartoes %}{{ card(cartao, cartao.destinos) }}{% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+      {% for cartao, pendente in cal.revisoes_mistas %}
+        <a class="agenda-mixed-review" href="{{ lote_url(cartao, pendente) }}">{{ tr('Revisar {etiqueta}', etiqueta=etiqueta(pendente)) }} · {{ horario(pendente) }} →</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if previa %}
+    {% include "_agenda_previa.html" %}
+  {% endif %}
+
+  {% if cal.grupos.outros %}
+    <details class="agenda-extras"{% if cal.publicacao in cal.grupos.outros | map(attribute='id') and not cal.sem_horario_ativo %} open{% endif %}>
+      <summary>{{ tr('Já respondidos ({n})', n=cal.grupos.outros | length) }}</summary>
+      <div class="agenda-cards">{% for cartao in cal.grupos.outros %}{{ card(cartao, cartao.destinos) }}{% endfor %}</div>
+    </details>
+  {% endif %}
+
+  {% if cal.sem_horario %}
+    <details class="agenda-extras"{% if cal.sem_horario_ativo %} open{% endif %}>
+      <summary>{{ tr('Sem horário ({n})', n=cal.sem_horario | length) }}</summary>
+      <div class="agenda-cards">{% for cartao in cal.sem_horario %}{{ card(cartao, cartao.destinos, true) }}{% endfor %}</div>
+    </details>
+  {% endif %}
+</section>
+{% if sessao.pode_gerir_redes and (shell or {}).get('contas_ativas') and cal.grupos.outros %}
+  <div class="agenda-operations">
+    <a class="btn {{ 'btn-secondary' if (previa and previa.previsao) else 'btn-primary' }} btn-sm" href="{{ url_for('publicacao', marca=marca_ativa) }}">{{ tr('Programar envio') }}</a>
+  </div>
+{% endif %}

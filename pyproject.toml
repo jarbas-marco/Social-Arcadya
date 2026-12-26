@@ -1,0 +1,26 @@
+[project]
+name = "social-arcadya"
+version = "0.1.0"
+description = "Painel de aprovação entre um agente de IA e as contas de verdade: posts e anúncios só saem com o ok de uma pessoa."
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "Flask==3.1.3",
+    "Werkzeug==3.1.9",
+    "uvicorn==0.58.0",
+    "requests==2.34.2",
+    "pillow==13.0.0",
+    "python-dotenv==1.2.4",
+    "cryptography==51.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.0.3",
+    "lxml==6.1.1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

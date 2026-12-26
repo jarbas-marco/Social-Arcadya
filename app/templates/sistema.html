@@ -1,0 +1,294 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Sistema') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <header class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Sistema') }}</h1>
+      <p class="page-sub">{{ tr('Marcas, pessoas e registro') }}</p>
+    </div>
+  </header>
+
+  {% if aviso_sistema %}
+    <div class="callout callout-ok mb-md" role="status">{{ aviso_sistema | traduzir }}</div>
+  {% endif %}
+
+  {% set s = painel.saude %}
+  <section class="section-sm" aria-label="{{ tr('Saúde operacional') }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item {% if s.db_ok %}metric-ok{% else %}metric-danger{% endif %}">
+        <span class="metric-strip-label">{{ tr('Espaço usado') }}</span>
+        <span class="metric-strip-value tnum">{{ tr('{db_mib} MiB', db_mib=s.db_mib) }}</span>
+        <span class="metric-strip-foot tnum">{% if s.disco_livre_gib is not none %}{{ tr('{disco_livre_gib} GiB livres', disco_livre_gib=s.disco_livre_gib) }}{% else %}{{ tr('Local') }}{% endif %}</span>
+      </div>
+      <div class="metric-strip-item {% if s.trabalhador.ativo and not s.trabalhador.erro %}metric-ok{% else %}metric-warn{% endif %}">
+        <span class="metric-strip-label">{{ tr('Fila de publicação') }}</span>
+        <span class="metric-strip-value">{% if not s.trabalhador.ativo %}{{ tr('Parada') }}{% elif s.trabalhador.erro %}{{ tr('Com erro') }}{% else %}{{ tr('Andando') }}{% endif %}</span>
+        <span class="metric-strip-foot tnum">{% if s.trabalhador.em %}{{ s.trabalhador.em | fmt_datahora }}{% else %}{{ tr('Nada sai enquanto ela estiver parada') }}{% endif %}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Aparelhos ligados') }}</span>
+        <span class="metric-strip-value tnum">{{ s.sessoes_ativas }}</span>
+        <span class="metric-strip-foot">{{ tr('entraram e não saíram') }}</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="marcas" class="section">
+    <div class="section-head">
+      <h2 class="tnum">{{ tr('Marcas ({n})', n=painel.marcas|length) }}</h2>
+    </div>
+
+    <details class="card card-compact panel-toggle mb-md">
+      <summary>{{ tr('Nova marca') }}</summary>
+      <div class="subtle-details-body mt-md">
+        <form method="post" action="/sistema/marcas" class="stack-md">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="sis-m-nome">{{ tr('Nome') }}</label>
+              <input id="sis-m-nome" name="nome" type="text" placeholder="{{ tr('Ex.: Café Aurora') }}" required>
+            </div>
+            <div class="field">
+              <label for="sis-m-slug">{{ tr('Identificador (opcional)') }}</label>
+              <input id="sis-m-slug" name="slug" type="text" placeholder="{{ tr('Ex.: cafe-aurora') }}" aria-describedby="sis-m-slug-dica">
+              <span id="sis-m-slug-dica" class="field-hint">{{ tr('Vazio, sai do nome. Não muda depois.') }}</span>
+            </div>
+            <div class="field">
+              <label for="sis-m-fuso">{{ tr('Fuso horário') }}</label>
+              <input id="sis-m-fuso" name="fuso_horario" type="text" value="America/Sao_Paulo" required>
+            </div>
+          </div>
+          <div>
+            <button type="submit" class="btn-ink btn-sm">{{ tr('Criar marca') }}</button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Marca') }}</th>
+            <th>{{ tr('Fuso') }}</th>
+            <th class="th-num">{{ tr('Posts') }}</th>
+            <th class="th-num">{{ tr('Contas') }}</th>
+            <th class="th-num">{{ tr('Integrações') }}</th>
+            <th>{{ tr('Status') }}</th>
+            <th class="th-num">{{ tr('Ação') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in painel.marcas %}
+          <tr>
+            <td>
+              <strong>{{ m.nome }}</strong> <code class="code-tag">{{ m.slug }}</code>
+              <details class="subtle-details no-top-rule">
+                <summary>{{ tr('Mudar nome ou fuso') }}</summary>
+                <form method="post" action="/sistema/marcas/{{ m.slug }}/atualizar" class="subtle-details-body stack-sm">
+                  <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                  <div class="field">
+                    <label for="sis-m-nome-{{ m.id }}">{{ tr('Nome') }}</label>
+                    <input id="sis-m-nome-{{ m.id }}" name="nome" type="text" value="{{ m.nome }}" minlength="2" maxlength="120" required>
+                  </div>
+                  <div class="field">
+                    <label for="sis-m-fuso-{{ m.id }}">{{ tr('Fuso horário') }}</label>
+                    <input id="sis-m-fuso-{{ m.id }}" name="fuso_horario" type="text" value="{{ m.fuso_horario }}" required>
+                  </div>
+                  <div class="field">
+                    <label for="sis-m-idioma-{{ m.id }}">{{ tr('Idioma das respostas ao agente') }}</label>
+                    <select id="sis-m-idioma-{{ m.id }}" name="idioma">
+                      <option value="">{{ tr('Padrão da casa') }}</option>
+                      {% for codigo, nome in IDIOMAS.items() %}<option value="{{ codigo }}"{% if m.idioma == codigo %} selected{% endif %}>{{ nome }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div><button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar marca') }}</button></div>
+                </form>
+              </details>
+            </td>
+            <td class="small">{{ m.fuso_horario | label_fuso }}</td>
+            <td class="td-num tnum">{{ m.lotes_count }}</td>
+            <td class="td-num tnum">{{ m.contas_count }}</td>
+            <td class="td-num tnum">{{ m.conectores_count }}</td>
+            <td>
+              {% if m.ativa %}
+                <span class="badge badge-ok">{{ tr('Ativa') }}</span>
+              {% else %}
+                <span class="badge">{{ tr('Pausada') }}</span>
+              {% endif %}
+            </td>
+            <td class="td-num">
+              <form method="post" action="/sistema/marcas/{{ m.slug }}/atualizar" class="row">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="nome" value="{{ m.nome }}">
+                <input type="hidden" name="fuso_horario" value="{{ m.fuso_horario }}">
+                <input type="hidden" name="ativa" value="{{ '0' if m.ativa else '1' }}">
+                <button type="submit" class="btn-secondary btn-sm">{{ tr('Pausar') if m.ativa else tr('Ativar') }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="equipe" class="section">
+    <div class="section-head">
+      <h2 class="tnum">{{ tr('Equipe ({n})', n=painel.usuarios|length) }}</h2>
+    </div>
+
+    <div class="mb-md">
+      <details class="card card-compact panel-toggle">
+        <summary>{{ tr('Novo acesso') }}</summary>
+        <div class="subtle-details-body mt-md">
+          <form method="post" action="/sistema/usuarios" class="stack-md">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <div class="form-row-2">
+              <div class="field">
+                <label for="sis-u-user">{{ tr('Usuário') }}</label>
+                <input id="sis-u-user" name="username" type="text" placeholder="{{ tr('nome.sobrenome') }}" required>
+              </div>
+              <div class="field">
+                <label for="sis-u-nome">{{ tr('Nome') }}</label>
+                <input id="sis-u-nome" name="nome" type="text" placeholder="{{ tr('Nome exibido') }}" required>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="sis-u-papel">{{ tr('Papel') }}</label>
+                <select id="sis-u-papel" name="papel">
+                  {% for p in painel.papeis %}
+                    <option value="{{ p }}">{{ p | label_papel }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field">
+                <label for="sis-u-senha">{{ tr('Senha inicial (mín. 10)') }}</label>
+                <input id="sis-u-senha" name="senha" type="password" minlength="10" required>
+              </div>
+            </div>
+            <div class="stack-xs">
+              <span class="small"><strong>{{ tr('Marcas liberadas') }}</strong></span>
+              <div class="row">
+                {% for m in painel.marcas %}
+                  <label class="checkbox-row">
+                    <input type="checkbox" name="marcas" value="{{ m.slug }}" checked>
+                    <span>{{ m.nome }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" name="administrador" value="1">
+              <span>{{ tr('Administrador: cria marcas e acessos e guarda os aplicativos das redes') }}</span>
+            </label>
+            <div>
+              <button type="submit" class="btn-ink btn-sm">{{ tr('Criar conta') }}</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </div>
+
+    <div class="order-list">
+      {% for u in painel.usuarios %}
+      <article class="order-card {% if u.ativo %}order-info{% else %}order-warn{% endif %} stack-sm">
+        <form method="post" action="/sistema/usuarios/{{ u.id }}/atualizar" class="stack-sm">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <div class="row-between row-top">
+            <div class="row">
+              <strong>{{ u.nome }}</strong>
+              <code class="code-tag">{{ u.username }}</code>
+              <span class="badge {% if u.papel == 'aprovador' %}badge-primary{% elif u.papel == 'editor' %}badge-info{% endif %}">{{ u.papel | label_papel }}</span>
+              {% if u.administrador %}<span class="badge">{{ tr('Administrador') }}</span>{% endif %}
+              {% if not u.ativo %}<span class="badge badge-warn">{{ tr('Inativo') }}</span>{% endif %}
+              {% if u.bloqueado_ativo %}<span class="badge badge-danger">{{ tr('Entrada travada por senha errada. Salvar libera') }}</span>{% endif %}
+            </div>
+            <div class="row">
+              <label class="sr-only" for="up-papel-{{ u.id }}">{{ tr('Papel') }}</label>
+              <select id="up-papel-{{ u.id }}" name="papel"{% if u.id == sessao.usuario_id %} disabled{% endif %}>
+                {% for p in painel.papeis %}
+                  <option value="{{ p }}"{% if p == u.papel %} selected{% endif %}>{{ p | label_papel }}</option>
+                {% endfor %}
+              </select>
+              {% if u.id == sessao.usuario_id %}
+                <input type="hidden" name="papel" value="{{ u.papel }}">
+                <input type="hidden" name="ativo" value="1">
+              {% else %}
+                <label class="checkbox-row">
+                  <input type="checkbox" name="ativo" value="1"{% if u.ativo %} checked{% endif %}>
+                  <span>{{ tr('Ativo') }}</span>
+                </label>
+              {% endif %}
+              <label class="checkbox-row">
+                <input type="checkbox" name="administrador" value="1"{% if u.administrador %} checked{% endif %}>
+                <span>{{ tr('Administrador') }}</span>
+              </label>
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar') }}</button>
+            </div>
+          </div>
+          <div class="row">
+            {% for m in painel.marcas %}
+              <label class="checkbox-row">
+                <input type="checkbox" name="marcas" value="{{ m.slug }}"{% if m.slug in u.marcas_slugs %} checked{% endif %}>
+                <span class="small">{{ m.nome }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="auditoria" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Registro') }}</h2>
+      <form method="get" action="/sistema#auditoria" class="inline-period-form">
+        <label class="sr-only" for="aud-tipo">{{ tr('Origem') }}</label>
+        <select id="aud-tipo" name="tipo">
+          <option value="todos"{% if painel.filtros.tipo == 'todos' %} selected{% endif %}>{{ tr('Tudo') }}</option>
+          <option value="auth"{% if painel.filtros.tipo == 'auth' %} selected{% endif %}>{{ tr('Acessos') }}</option>
+          <option value="ordens"{% if painel.filtros.tipo == 'ordens' %} selected{% endif %}>{{ tr('Publicações') }}</option>
+        </select>
+        <label class="sr-only" for="aud-user">{{ tr('Usuário') }}</label>
+        <input id="aud-user" name="usuario" type="text" value="{{ painel.filtros.usuario }}" placeholder="{{ tr('Usuário') }}">
+        <label class="sr-only" for="aud-evt">{{ tr('Evento') }}</label>
+        <input id="aud-evt" name="evento" type="text" value="{{ painel.filtros.evento }}" placeholder="{{ tr('Evento') }}">
+        <button type="submit" class="btn-secondary btn-sm">{{ tr('Filtrar') }}</button>
+      </form>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Quando') }}</th>
+            <th>{{ tr('Onde') }}</th>
+            <th>{{ tr('O que houve') }}</th>
+            <th>{{ tr('Usuário') }}</th>
+            <th>{{ tr('Detalhe') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in painel.auditoria %}
+          <tr>
+            <td class="tnum small">{{ a.quando | fmt_datahora }}</td>
+            <td><span class="badge">{{ a.origem | traduzir }}</span></td>
+            <td>{{ a.evento | label_evento }}</td>
+            <td>{{ a.username or '—' }}</td>
+            <td class="small">{{ a.detalhe | em_palavras or '—' }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="small">{{ tr('Nenhum evento para este filtro.') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}

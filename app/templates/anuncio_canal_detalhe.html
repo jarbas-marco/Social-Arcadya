@@ -1,0 +1,548 @@
+{% extends "layout.html" %}
+{% set canal = detalhe.canal %}
+{% set slug_rota = canal.slug_rota %}
+{% set c = detalhe.campanha %}
+{% set r = detalhe.revisao %}
+{% set d = r.detalhes %}
+{% set cfg_esc = detalhe.config_escrita %}
+{% set ap_pub = detalhe.aprov_por_acao.get('publicar_pausada') %}
+{% set ap_at = detalhe.aprov_por_acao.get('ativar') or detalhe.aprov_por_acao.get('retomar') %}
+{% set ns = namespace(primary_used=false) %}
+{% block title %}{{ c.nome }} · {{ canal.rotulo | traduzir }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <p class="small"><a href="/anuncios/{{ slug_rota }}?marca={{ detalhe.marca.slug }}">{{ tr('← Voltar para Anúncios {rotulo} ({nome})', rotulo=canal.rotulo, nome=detalhe.marca.nome) }}</a></p>
+      <h1>{{ c.nome }} <span class="badge badge-warn">{{ tr('Experimental') }}</span></h1>
+      <p class="meta">
+        <strong>{{ detalhe.marca.nome }}</strong>
+        · {{ canal.formato_rotulo | traduzir }}
+        · {{ tr('versão') }} <strong class="tnum">{{ r.numero }}</strong>
+        · {{ tr('Fingerprint') }} <code>{{ r.fingerprint_sha256[:16] }}</code>
+        · <span class="badge {% if c.status == 'ativa' %}badge-ok{% elif c.status == 'pendente_conciliacao' or c.status == 'erro' %}badge-danger{% elif c.status == 'pausada' %}badge-info{% else %}badge-warn{% endif %}">{{ c.status_rotulo | traduzir }}</span>
+      </p>
+    </div>
+    <div class="page-head-actions">
+      <a class="btn btn-secondary btn-sm" href="/anuncios?marca={{ detalhe.marca.slug }}">{{ tr('Anúncios Meta') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/trafego?marca={{ detalhe.marca.slug }}">{{ tr('Painel de Tráfego') }}</a>
+    </div>
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ erro | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% if c.status == 'pendente_conciliacao' %}
+  <div class="callout callout-danger" role="alert">
+    <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <div class="callout-body">
+      <strong>{{ tr('Este anúncio precisa de você:') }}</strong> {{ c.pendente_motivo | em_palavras or tr('Ocorreu erro incerto ou divergência de resposta.') }} {{ tr('Nenhum reenvio automático nem ativação será executado.') }}
+      {% if detalhe.criacao_parcial %}
+        {% set cp = detalhe.criacao_parcial %}
+        <div class="small mt-sm">
+          {{ tr('Etapa registrada:') }} <code>{{ cp.etapa }}</code>
+          {% if cp.campanha_pai_id %}
+            · {{ tr('ID verificado da campanha pai:') }} <code>{{ cp.campanha_pai_id }}</code>
+          {% endif %}
+          {% if cp.ids_nativos %}
+            · {{ tr('IDs reconhecidos:') }} {% for k_id, v_id in cp.ids_nativos.items() %}<code>{{ k_id }}={{ v_id }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+          {% endif %}
+        </div>
+        {% if cp.campanha_pai_id %}
+          {% if cp.contencao_pai_confirmada_pausada %}
+            <div class="small mt-sm">{{ tr_html('Contenção do pai confirmada em estado pausado (<code>{contencao_pai_status}</code>). Reenvio e ativação continuam bloqueados.', contencao_pai_status=cp.contencao_pai_status) }}</div>
+          {% else %}
+            <div class="small mt-sm">{{ tr('Use apenas a inspeção ou contenção confirmada abaixo para a campanha pai verificada.') }}</div>
+          {% endif %}
+        {% else %}
+          <div class="small mt-sm"><strong>{{ tr('Conferência externa obrigatória:') }}</strong> {{ tr('nenhum ID nativo verificado foi reconhecido no retorno do provedor. Confira externamente no painel oficial de {rotulo} se algum objeto parcial foi criado e pause lá se necessário. O sistema não aceita ID manual pelo navegador, não concilia por nome e não declara este caso resolvido.', rotulo=canal.rotulo) }}</div>
+        {% endif %}
+      {% elif detalhe.exige_conferencia_externa %}
+        <div class="small mt-sm"><strong>{{ tr('Conferência externa obrigatória:') }}</strong> {{ tr('nenhum ID nativo verificado foi reconhecido. Confira externamente no painel oficial de {rotulo}; o sistema não aceita ID manual pelo navegador, não concilia por nome e não declara este caso resolvido.', rotulo=canal.rotulo) }}</div>
+      {% else %}
+        {{ tr('Pause por segurança ou inspecione o status no provedor.') }}
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if detalhe.periodo_vencido %}
+  <div class="callout callout-warn" role="status">
+    <div class="callout-body">
+      <strong>{{ tr('Período vencido:') }}</strong> {{ tr('escolha outra data de término. Isso cria uma versão nova.') }}
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="section-sm" aria-label="{{ tr('Teto e prazo') }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Teto total (BRL)') }}</span>
+        <span class="metric-strip-value tnum">{{ r.teto_reais | fmt_moeda_brl }}</span>
+        <span class="metric-strip-foot">{{ tr('Teto total') }}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Período') }}</span>
+        <span class="metric-strip-value tnum">{{ r.inicio_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario) }}</span>
+        <span class="metric-strip-foot tnum">{{ tr('até {fim_iso}', fim_iso=r.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario)) }}</span>
+      </div>
+      <div class="metric-strip-item{% if r.prova_nativa_ok %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Prova nativa') }}</span>
+        <span class="metric-strip-value">{% if c.campanha_nativa_id %}{{ tr('Publicada') }}{% elif r.prova_nativa_ok %}{{ tr('Validada') }}{% else %}{{ tr('Pendente') }}{% endif %}</span>
+        <span class="metric-strip-foot">{% if r.validada_nativa_em %}{{ r.validada_nativa_em | fmt_datahora(detalhe.marca.fuso_horario) }}{% else %}{{ tr('Exigida antes de publicar') }}{% endif %}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Conta central') }}</span>
+        <span class="metric-strip-value">{{ c.conta_id_exibicao | traduzir if c.conta_id else (tr('Vinculada') if c.conta_id_exibicao == 'Conta central vinculada' else tr('Sem vínculo')) }}</span>
+        <span class="metric-strip-foot">{% if c.campanha_nativa_id %}{{ tr('ID: {campanha_nativa_id}', campanha_nativa_id=c.campanha_nativa_id) }}{% else %}{{ tr('Rascunho local') }}{% endif %}</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="governanca-acoes" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Decisão e controle em {rotulo}', rotulo=canal.rotulo) }}</h2>
+      {% if c.campanha_nativa_id %}
+        <span class="badge tnum">{{ tr('Na rede: {campanha_nativa_id}', campanha_nativa_id=c.campanha_nativa_id) }}</span>
+      {% endif %}
+    </div>
+
+    <article class="card stack-md">
+      <ul class="ad-summary-list">
+        <li><strong>{{ tr('Produto:') }}</strong> {{ detalhe.marca.nome }}</li>
+        <li><strong>{{ tr('Formato:') }}</strong> {{ canal.formato_rotulo | traduzir }}</li>
+        <li><strong>{{ tr('URL de destino:') }}</strong> <code>{{ r.url_destino }}</code></li>
+        <li><strong>{{ tr('Países e idioma:') }}</strong> {{ (d.paises or ['BR']) | join(', ') }} · {{ detalhe.idiomas.get(d.idioma, d.idioma) | traduzir }}</li>
+        {% if canal.provedor == 'google_ads' %}
+          <li><strong>{{ tr('Correspondência e lance:') }}</strong> {{ detalhe.correspondencias.get(d.correspondencia, d.correspondencia) | traduzir }} · {{ detalhe.estrategias.get(d.estrategia_lance, d.estrategia_lance) | traduzir }}{% if d.cpc_maximo_centavos %} {{ tr('(CPC máx. {valor})', valor=(d.cpc_maximo_centavos / 100.0) | fmt_moeda_brl) }}{% endif %}</li>
+          <li><strong>{{ tr('Palavras-chave ({n}):', n=(d.palavras_chave or [])|length) }}</strong> {{ (d.palavras_chave or []) | join(', ') }}</li>
+          {% if d.palavras_negativas %}
+            <li><strong>{{ tr('Negativas ({n}):', n=d.palavras_negativas|length) }}</strong> {{ d.palavras_negativas | join(', ') }}</li>
+          {% endif %}
+          <li><strong>{{ tr('Títulos ({n}):', n=(d.titulos or [])|length) }}</strong> {{ (d.titulos or []) | join(' · ') }}</li>
+          <li><strong>{{ tr('Descrições ({n}):', n=(d.descricoes or [])|length) }}</strong> {{ (d.descricoes or []) | join(' · ') }}</li>
+        {% else %}
+          <li><strong>{{ tr('Vídeo existente:') }}</strong> <code>{{ d.video_id }}</code></li>
+          <li><strong>{{ tr('Identidade:') }}</strong> {{ detalhe.tiktok_identidades.get(d.identidade_tipo, d.identidade_tipo) | traduzir }} · {{ d.identidade_nome }}{% if d.identidade_id %} (<code>{{ d.identidade_id }}</code>){% endif %}{% if d.identity_authorized_bc_id %} · {{ tr('Business Center {identity_authorized_bc_id}', identity_authorized_bc_id=d.identity_authorized_bc_id) }}{% endif %}</li>
+          <li><strong>{{ tr('Texto do anúncio:') }}</strong> {{ d.texto_anuncio }}</li>
+          <li><strong>{{ tr('CTA e faixa etária:') }}</strong> {{ detalhe.tiktok_ctas.get(d.cta, d.cta) | traduzir }} · {{ detalhe.tiktok_faixas_etarias.get(d.faixa_etaria, d.faixa_etaria) | traduzir }}</li>
+        {% endif %}
+        <li><strong>{{ tr('Revisão / SHA-256:') }}</strong> r{{ r.numero }} · <code>{{ r.fingerprint_sha256[:16] }}</code></li>
+      </ul>
+
+      {% if c.status == 'rascunho' and not c.campanha_nativa_id %}
+        {% if not cfg_esc.gateway_verificado %}
+          <p class="small">{{ cfg_esc.motivo_indisponibilidade | traduzir or tr('Conecte e valide a conta central na marca dona antes de operar remotamente.') }}</p>
+        {% elif detalhe.periodo_vencido %}
+          <p class="small">{{ tr('Atualize as datas do rascunho para um período futuro antes de validar ou publicar.') }}</p>
+        {% elif not r.prova_nativa_ok %}
+          {% if detalhe.pode_validar_nativa %}
+          <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/validar" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <strong>{{ tr('Etapa 1') }} · {{ tr('Obter prova nativa no provedor (sem criar nem gastar)') }}</strong>
+            <p class="small">{{ tr('Antes, a rede confere a versão {numero}. Isso não cria nada.', numero=r.numero) }}</p>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Conferir com a rede') }}</button>
+            </div>
+          </form>
+          {% endif %}
+        {% else %}
+          {% if detalhe.pode_autorizar_verba %}
+            {% if not ap_pub %}
+            <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/aprovar" class="ad-approval-box stack-sm">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="revisao_id" value="{{ r.id }}">
+              <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+              <input type="hidden" name="acao" value="publicar_pausada">
+              <input type="hidden" name="marca_slug" value="{{ detalhe.marca.slug }}">
+              {% if cfg_esc.pode_gerir_credencial and c.conta_id %}
+                <input type="hidden" name="conta_id" value="{{ c.conta_id }}">
+              {% else %}
+                <input type="hidden" name="conta_ref_hash" value="{{ c.conta_ref_hash }}">
+              {% endif %}
+              <input type="hidden" name="teto_centavos" value="{{ r.teto_centavos }}">
+              <input type="hidden" name="inicio_iso" value="{{ r.inicio_iso }}">
+              <input type="hidden" name="fim_iso" value="{{ r.fim_iso }}">
+              <strong>{{ tr('Etapa 2') }} · {{ tr('Dar o ok para levar, pausada. Não gasta nada.') }}</strong>
+              <label class="checkbox-row small">
+                <input type="checkbox" name="confirmar_explicitamente" value="1" required>
+                <span>{{ tr('Confirmo publicar PAUSADA a revisão r{numero} ({fingerprint_sha256}) para {nome}, teto {teto_reais}, até {fim_iso}.', numero=r.numero, fingerprint_sha256=r.fingerprint_sha256[:12], nome=detalhe.marca.nome, teto_reais=r.teto_reais | fmt_moeda_brl, fim_iso=r.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario)) }}</span>
+              </label>
+              <div>
+                {% set ns.primary_used = true %}
+                <button type="submit" class="btn-primary">{{ tr('Aprovar publicação pausada') }}</button>
+              </div>
+            </form>
+            {% else %}
+            <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/publicar-pausada" class="ad-approval-box stack-sm">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="revisao_id" value="{{ r.id }}">
+              <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+              <input type="hidden" name="aprovacao_id" value="{{ ap_pub.id }}">
+              <strong>{{ tr('Etapa 3') }} · {{ tr('Levar pausada para {rotulo}', rotulo=canal.rotulo) }}</strong>
+              <p class="small">{{ tr_html('Aprovação #{id} por <strong>{aprovado_por_username}</strong> em {aprovado_em}. Nasce PAUSADA e é atribuída automaticamente à marca pelo ID nativo.', id=ap_pub.id, aprovado_por_username=ap_pub.aprovado_por_username, aprovado_em=ap_pub.aprovado_em | fmt_datahora(detalhe.marca.fuso_horario)) }}</p>
+              <div>
+                {% set ns.primary_used = true %}
+                <button type="submit" class="btn-primary">{{ tr('Publicar pausada no provedor') }}</button>
+              </div>
+            </form>
+            {% endif %}
+          {% else %}
+            <p class="small">{{ tr('Falta o ok de quem libera verba.') }}</p>
+          {% endif %}
+        {% endif %}
+      {% endif %}
+
+      {% if c.status == 'pausada' and c.campanha_nativa_id and cfg_esc.gateway_verificado and not detalhe.periodo_vencido %}
+        {% if detalhe.pode_autorizar_verba %}
+          {% if not ap_at %}
+          <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/aprovar" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="revisao_id" value="{{ r.id }}">
+            <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+            <input type="hidden" name="acao" value="{{ 'retomar' if c.ultima_pausa_confirmada_em else 'ativar' }}">
+            <input type="hidden" name="marca_slug" value="{{ detalhe.marca.slug }}">
+            {% if cfg_esc.pode_gerir_credencial and c.conta_id %}
+              <input type="hidden" name="conta_id" value="{{ c.conta_id }}">
+            {% else %}
+              <input type="hidden" name="conta_ref_hash" value="{{ c.conta_ref_hash }}">
+            {% endif %}
+            <input type="hidden" name="teto_centavos" value="{{ r.teto_centavos }}">
+            <input type="hidden" name="inicio_iso" value="{{ r.inicio_iso }}">
+            <input type="hidden" name="fim_iso" value="{{ r.fim_iso }}">
+            <strong>{{ tr('Etapa 1') }} · {{ tr('Aprovação explícita de gasto para ativar veiculação') }}</strong>
+            <label class="checkbox-row small">
+              <input type="checkbox" name="confirmar_explicitamente" value="1" required>
+              <span>{{ tr_html('Autorizo ativar a revisão r{numero} ({fingerprint_sha256}) para {nome} com teto de <strong>{teto_reais}</strong> até {fim_iso}.', numero=r.numero, fingerprint_sha256=r.fingerprint_sha256[:12], nome=detalhe.marca.nome, teto_reais=r.teto_reais | fmt_moeda_brl, fim_iso=r.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario)) }}</span>
+            </label>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Aprovar ativação com teto') }}</button>
+            </div>
+          </form>
+          {% else %}
+          <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/ativar" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="revisao_id" value="{{ r.id }}">
+            <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+            <input type="hidden" name="aprovacao_id" value="{{ ap_at.id }}">
+            <strong>{{ tr('Etapa 2') }} · {{ tr('Ativar veiculação em {rotulo} (inicia gasto real)', rotulo=canal.rotulo) }}</strong>
+            <p class="small">{{ tr('Aprovação #{id} por', id=ap_at.id) }} <strong>{{ ap_at.aprovado_por_username }}</strong> · {{ tr('teto {teto_reais}. Confere o status remoto antes de ativar.', teto_reais=r.teto_reais | fmt_moeda_brl) }}</p>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Ativar veiculação no provedor') }}</button>
+            </div>
+          </form>
+          {% endif %}
+        {% else %}
+          <p class="small">{{ tr('Campanha pausada no provedor. Só quem libera verba pode ligar.') }}</p>
+        {% endif %}
+      {% endif %}
+
+      {% if detalhe.pode_pausar %}
+      <div class="row">
+        <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/pausar">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          {% if not ns.primary_used %}
+            {% set ns.primary_used = true %}
+            <button type="submit" class="btn-primary">{{ tr('Pausar campanha no provedor') }}</button>
+          {% else %}
+            <button type="submit" class="btn-danger">{{ tr('Pausar campanha no provedor') }}</button>
+          {% endif %}
+        </form>
+      </div>
+      {% endif %}
+
+      {% if detalhe.pode_conter_pai and detalhe.criacao_parcial and detalhe.criacao_parcial.campanha_pai_id %}
+      <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/conter-pai" class="ad-approval-box stack-sm">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <strong>{{ tr_html('Contenção da campanha pai verificada (<code>{campanha_pai_id}</code>)', campanha_pai_id=detalhe.criacao_parcial.campanha_pai_id) }}</strong>
+        <label class="checkbox-row small">
+          <input type="checkbox" name="confirmar_contencao" value="1" required>
+          <span>{{ tr_html('Confirmo pausar e conferir no provedor a campanha pai <code>{campanha_pai_id}</code> registrada nesta criação parcial (sem reenvio nem ativação).', campanha_pai_id=detalhe.criacao_parcial.campanha_pai_id) }}</span>
+        </label>
+        <div>
+          {% if not ns.primary_used %}
+            {% set ns.primary_used = true %}
+            <button type="submit" class="btn-primary">{{ tr('Conter campanha pai no provedor') }}</button>
+          {% else %}
+            <button type="submit" class="btn-danger">{{ tr('Conter campanha pai no provedor') }}</button>
+          {% endif %}
+        </div>
+      </form>
+      {% endif %}
+
+      <div class="row">
+        {% if detalhe.pode_inspecionar %}
+        <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/inspecionar">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <button type="submit" class="btn-ink btn-sm">{{ tr('Inspecionar status no provedor') }}</button>
+        </form>
+        {% endif %}
+        {% if detalhe.pode_inspecionar_pai %}
+        <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/inspecionar-pai">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <button type="submit" class="btn-ink btn-sm">{{ tr('Inspecionar campanha pai no provedor') }}</button>
+        </form>
+        {% endif %}
+        {% if not ns.primary_used %}
+          {% set ns.primary_used = true %}
+          <a class="btn btn-primary btn-sm" href="/anuncios/{{ slug_rota }}?marca={{ detalhe.marca.slug }}">{{ tr('Voltar para campanhas') }}</a>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  {% if detalhe.pode_editar_rascunho %}
+  <section id="editar-rascunho" class="section">
+    <details class="subtle-details">
+      <summary>{{ tr('Editar (cria a versão {numero} e o ok de agora cai)', numero=r.numero + 1) }}</summary>
+      <div class="subtle-details-body card card-compact">
+        <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/editar" class="stack-sm">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <input type="hidden" name="formato" value="{{ canal.formato_unico }}">
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="ed-nome">{{ tr('Nome da campanha') }}</label>
+              <input id="ed-nome" name="nome" type="text" required value="{{ r.nome }}">
+            </div>
+            <div class="field">
+              <label for="ed-url">{{ tr('URL de destino (HTTPS)') }}</label>
+              <input id="ed-url" name="url_destino" type="url" required value="{{ r.url_destino }}">
+            </div>
+            <div class="field">
+              <label for="ed-teto">{{ tr('Teto total (R$ BRL)') }}</label>
+              <input id="ed-teto" name="teto_reais" type="number" step="0.01" min="5" required value="{{ '%.2f'|format(r.teto_reais) }}">
+            </div>
+            <div class="field">
+              <label for="ed-ini">{{ tr('Início') }}</label>
+              <input id="ed-ini" name="inicio" type="{{ 'date' if detalhe.canal.provedor == 'google_ads' else 'datetime-local' }}" required value="{{ r.inicio_local_input[:10] if detalhe.canal.provedor == 'google_ads' else r.inicio_local_input }}">
+            {% if detalhe.canal.provedor == "google_ads" %}<small>{{ tr('De 3 a 90 dias completos, no fuso da conta Google.') }}</small>{% endif %}</div>
+            <div class="field">
+              <label for="ed-fim">{{ tr('Término') }}</label>
+              <input id="ed-fim" name="fim" type="{{ 'date' if detalhe.canal.provedor == 'google_ads' else 'datetime-local' }}" required value="{{ r.fim_local_input[:10] if detalhe.canal.provedor == 'google_ads' else r.fim_local_input }}">
+            </div>
+            <div class="field">
+              <label for="ed-paises">{{ tr('Países (ISO-2)') }}</label>
+              <input id="ed-paises" name="paises" type="text" value="{{ (d.paises or ['BR']) | join(', ') }}">
+            </div>
+            <div class="field">
+              <label for="ed-idioma">{{ tr('Idioma') }}</label>
+              <select id="ed-idioma" name="idioma">
+                {% for cod_id, lbl_id in detalhe.idiomas.items() %}
+                  <option value="{{ cod_id }}" {% if d.idioma == cod_id %}selected{% endif %}>{{ lbl_id | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          {% if canal.provedor == 'google_ads' %}
+          {% set tits = d.titulos or [] %}
+          {% set descs = d.descricoes or [] %}
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="ed-corr">{{ tr('Correspondência') }}</label>
+              <select id="ed-corr" name="correspondencia">
+                {% for k_c, v_c in detalhe.correspondencias.items() %}
+                  <option value="{{ k_c }}" {% if d.correspondencia == k_c %}selected{% endif %}>{{ v_c | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-est">{{ tr('Estratégia de lance') }}</label>
+              <select id="ed-est" name="estrategia_lance">
+                {% for k_e, v_e in detalhe.estrategias.items() %}
+                  <option value="{{ k_e }}" {% if d.estrategia_lance == k_e %}selected{% endif %}>{{ v_e | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-cpc">{{ tr('CPC máximo (R$ opcional)') }}</label>
+              <input id="ed-cpc" name="cpc_maximo_reais" type="number" step="0.01" min="0.10" value="{{ '%.2f'|format(d.cpc_maximo_centavos / 100.0) if d.cpc_maximo_centavos else '' }}">
+            </div>
+          </div>
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="ed-kws">{{ tr('Palavras-chave (1 por linha)') }}</label>
+              <textarea id="ed-kws" name="palavras_chave" rows="3" required>{{ (d.palavras_chave or []) | join('\n') }}</textarea>
+            </div>
+            <div class="field">
+              <label for="ed-neg">{{ tr('Palavras-chave negativas (1 por linha)') }}</label>
+              <textarea id="ed-neg" name="palavras_negativas" rows="3">{{ (d.palavras_negativas or []) | join('\n') }}</textarea>
+            </div>
+          </div>
+          <div class="ad-form-grid">
+            <div class="field"><label for="ed-t1">{{ tr('Título 1') }}</label><input id="ed-t1" name="titulo_1" type="text" required maxlength="30" value="{{ tits[0] if tits|length > 0 else '' }}"></div>
+            <div class="field"><label for="ed-t2">{{ tr('Título 2') }}</label><input id="ed-t2" name="titulo_2" type="text" required maxlength="30" value="{{ tits[1] if tits|length > 1 else '' }}"></div>
+            <div class="field"><label for="ed-t3">{{ tr('Título 3') }}</label><input id="ed-t3" name="titulo_3" type="text" required maxlength="30" value="{{ tits[2] if tits|length > 2 else '' }}"></div>
+            <div class="field"><label for="ed-t4">{{ tr('Título 4') }}</label><input id="ed-t4" name="titulo_4" type="text" maxlength="30" value="{{ tits[3] if tits|length > 3 else '' }}"></div>
+            <div class="field"><label for="ed-t5">{{ tr('Título 5') }}</label><input id="ed-t5" name="titulo_5" type="text" maxlength="30" value="{{ tits[4] if tits|length > 4 else '' }}"></div>
+            <div class="field"><label for="ed-c1">{{ tr('Caminho 1') }}</label><input id="ed-c1" name="caminho_exibicao_1" type="text" maxlength="15" value="{{ d.caminho_exibicao_1 or '' }}"></div>
+            <div class="field"><label for="ed-c2">{{ tr('Caminho 2') }}</label><input id="ed-c2" name="caminho_exibicao_2" type="text" maxlength="15" value="{{ d.caminho_exibicao_2 or '' }}"></div>
+          </div>
+          <div class="ad-form-grid">
+            <div class="field"><label for="ed-d1">{{ tr('Descrição 1') }}</label><input id="ed-d1" name="descricao_1" type="text" required maxlength="90" value="{{ descs[0] if descs|length > 0 else '' }}"></div>
+            <div class="field"><label for="ed-d2">{{ tr('Descrição 2') }}</label><input id="ed-d2" name="descricao_2" type="text" required maxlength="90" value="{{ descs[1] if descs|length > 1 else '' }}"></div>
+            <div class="field"><label for="ed-d3">{{ tr('Descrição 3') }}</label><input id="ed-d3" name="descricao_3" type="text" maxlength="90" value="{{ descs[2] if descs|length > 2 else '' }}"></div>
+            <div class="field"><label for="ed-d4">{{ tr('Descrição 4') }}</label><input id="ed-d4" name="descricao_4" type="text" maxlength="90" value="{{ descs[3] if descs|length > 3 else '' }}"></div>
+          </div>
+          {% else %}
+          <div class="ad-form-grid">
+            <div class="field"><label for="ed-vid">{{ tr('ID do vídeo existente') }}</label><input id="ed-vid" name="video_id" type="text" required maxlength="128" value="{{ d.video_id or '' }}"></div>
+            <div class="field">
+              <label for="ed-idtipo">{{ tr('Tipo de identidade') }}</label>
+              <select id="ed-idtipo" name="identidade_tipo">
+                {% for k_i, v_i in detalhe.tiktok_identidades.items() %}
+                  <option value="{{ k_i }}" {% if d.identidade_tipo == k_i %}selected{% endif %}>{{ v_i | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field"><label for="ed-idnome">{{ tr('Nome exibido') }}</label><input id="ed-idnome" name="identidade_nome" type="text" required maxlength="40" value="{{ d.identidade_nome or '' }}"></div>
+            <div class="field"><label for="ed-idref">{{ tr('ID da identidade') }}</label><input id="ed-idref" name="identidade_id" type="text" required minlength="3" maxlength="128" value="{{ d.identidade_id or '' }}"></div>
+            <div class="field">
+              <label for="ed-bc">{{ tr('ID do Business Center (só para perfil autorizado por ele)') }}</label>
+              <input id="ed-bc" name="identity_authorized_bc_id" inputmode="numeric" maxlength="32" value="{{ d.identity_authorized_bc_id or '' }}">
+            </div>
+            <div class="field">
+              <label for="ed-cta">{{ tr('CTA') }}</label>
+              <select id="ed-cta" name="cta">
+                {% for k_cta, v_cta in detalhe.tiktok_ctas.items() %}
+                  <option value="{{ k_cta }}" {% if d.cta == k_cta %}selected{% endif %}>{{ v_cta | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-faixa">{{ tr('Faixa etária') }}</label>
+              <select id="ed-faixa" name="faixa_etaria">
+                {% for k_f, v_f in detalhe.tiktok_faixas_etarias.items() %}
+                  <option value="{{ k_f }}" {% if d.faixa_etaria == k_f %}selected{% endif %}>{{ v_f | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ed-texto">{{ tr('Texto do anúncio') }}</label>
+            <textarea id="ed-texto" name="texto_anuncio" rows="2" required maxlength="100">{{ d.texto_anuncio or '' }}</textarea>
+          </div>
+          {% endif %}
+
+          <div>
+            <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar versão {numero}', numero=r.numero + 1) }}</button>
+          </div>
+        </form>
+      </div>
+    </details>
+  </section>
+  {% endif %}
+
+  {% if c.campanha_nativa_id %}
+  <section id="metricas-campanha" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Métricas da campanha própria') }}</h2>
+      {% if cfg_esc.gateway_escrita_ativo and sessao.pode_editar %}
+      <form method="post" action="/anuncios/{{ slug_rota }}/{{ c.id }}/metricas">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <button type="submit" class="btn-secondary btn-sm">{{ tr('Atualizar métricas') }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if detalhe.metricas %}
+      {% set m = detalhe.metricas %}
+      <div class="metric-strip">
+        <div class="metric-strip-item">
+          <span class="metric-strip-label">{{ tr('Gasto') }}</span>
+          <span class="metric-strip-value tnum">{{ m.gasto_reais | fmt_moeda_brl }}</span>
+          <span class="metric-strip-foot tnum">{{ m.inicio }} {{ tr('a') }} {{ m.fim }}</span>
+        </div>
+        <div class="metric-strip-item">
+          <span class="metric-strip-label">{{ tr('Impressões') }}</span>
+          <span class="metric-strip-value tnum">{{ m.impressoes }}</span>
+          <span class="metric-strip-foot tnum">CTR {{ m.ctr_pct | fmt_pct }}</span>
+        </div>
+        <div class="metric-strip-item">
+          <span class="metric-strip-label">{{ tr('Cliques') }}</span>
+          <span class="metric-strip-value tnum">{{ m.cliques }}</span>
+          <span class="metric-strip-foot tnum">{% if m.cpc_reais is not none %}CPC {{ m.cpc_reais | fmt_moeda_brl }}{% else %}—{% endif %}</span>
+        </div>
+        <div class="metric-strip-item">
+          <span class="metric-strip-label">{{ tr('Conversões') }}</span>
+          <span class="metric-strip-value tnum">{{ m.conversoes | fmt_num_limpo }}</span>
+          <span class="metric-strip-foot tnum">{% if m.cpa_reais is not none %}CPA {{ m.cpa_reais | fmt_moeda_brl }}{% else %}—{% endif %}</span>
+        </div>
+      </div>
+      <p class="small mt-sm">{{ tr('Coletado por {coletado_por_username} em {coletado_em} (somente esta campanha).', coletado_por_username=m.coletado_por_username, coletado_em=m.coletado_em | fmt_datahora(detalhe.marca.fuso_horario)) }}</p>
+    {% else %}
+      <p class="small">{{ tr('Nenhum resultado ainda.') }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section id="historico-auditoria" class="section">
+    <details class="subtle-details">
+      <summary>{{ tr('Histórico') }}</summary>
+      <div class="subtle-details-body stack-md">
+        <div class="table-card table-compact">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Versão') }}</th>
+                <th class="th-num">{{ tr('Teto (BRL)') }}</th>
+                <th>{{ tr('Período') }}</th>
+                <th>{{ tr('Autor') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rev_h in detalhe.revisoes %}
+              <tr>
+                <td><strong>r{{ rev_h.numero }}</strong></td>
+                <td class="small"><code>{{ rev_h.fingerprint_sha256[:16] }}</code></td>
+                <td class="td-num tnum">{{ (rev_h.teto_centavos / 100.0) | fmt_moeda_brl }}</td>
+                <td class="small tnum">{{ rev_h.inicio_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario) }} → {{ rev_h.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario) }}</td>
+                <td class="small">{{ rev_h.criado_por_username }} · {{ rev_h.criado_em | fmt_datahora(detalhe.marca.fuso_horario) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if detalhe.auditoria %}
+        <div class="table-card table-compact">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Quando') }}</th>
+                <th>{{ tr('Evento') }}</th>
+                <th>{{ tr('Ator') }}</th>
+                <th>{{ tr('Detalhe') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for au in detalhe.auditoria %}
+              <tr>
+                <td class="small tnum">{{ au.quando | fmt_datahora(detalhe.marca.fuso_horario) }}</td>
+                <td><code>{{ au.evento if idioma_atual() == 'pt' else au.evento | label_evento }}</code></td>
+                <td class="small">{{ au.username }}</td>
+                <td class="small">{{ au.detalhe if idioma_atual() == 'pt' else au.detalhe | em_palavras }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </details>
+  </section>
+</main>
+{% endblock %}

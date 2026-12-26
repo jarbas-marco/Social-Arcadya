@@ -1,0 +1,18 @@
+{% set origem_agente = selo_agente('anuncio', c.id) %}
+{% if origem_agente and c.status == 'rascunho' and not c.meta_campaign_id and sessao.pode_decidir %}
+<section id="recados-agente" class="card card-compact" aria-label="{{ tr('Pedir ajuste ao agente') }}">
+  <h2>{{ tr('Quer mudar algo?') }}</h2>
+  {% for r in recados_agente(origem_agente[1]) %}
+  <p class="small"><strong>{{ tr('versão {versao}', versao=r.versao) }}</strong> · {{ r.criado_em | fmt_datahora }}: {{ r.texto }}</p>
+  {% endfor %}
+  <form method="post" action="/agentes/propostas/{{ origem_agente[1] }}/recado" class="stack-sm">
+    <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+    <div class="field">
+      <label for="recado-agente">{{ tr('Peça o ajuste a {origem_agente}', origem_agente=origem_agente[0]) }}</label>
+      <textarea id="recado-agente" name="texto" rows="3" maxlength="2000" required placeholder="{{ tr('Ex.: troca a foto por uma do salão e baixa o teto para R$ 100') }}"></textarea>
+      <span class="field-hint">{{ tr('Ele lê quando consultar o andamento. Se este anúncio já tinha ok, o ok cai.') }}</span>
+    </div>
+    <div><button type="submit" class="btn-secondary btn-sm">{{ tr('Pedir ajuste') }}</button></div>
+  </form>
+</section>
+{% endif %}

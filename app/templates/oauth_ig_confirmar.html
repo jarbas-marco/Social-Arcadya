@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% set no_shell = true %}
+{% block title %}{{ tr('Concluir conexão Instagram') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="auth-shell">
+  <div class="auth-card stack-md">
+    <div class="auth-header">
+      <span class="brand-mark brand-mark-lg" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L4 20h4.2l1.6-3.8h4.4L15.8 20H20L12 3z"/>
+          <path d="M10.4 13L12 9.2 13.6 13h-3.2z" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <h1>{% if cancelado %}{{ tr('Conexão cancelada') }}{% else %}{{ tr('Concluir conexão com o Instagram') }}{% endif %}</h1>
+    </div>
+
+    {% if cancelado %}
+      <div class="callout callout-info mb-0" role="status">
+        <div class="callout-body">{{ tr('Autorização não concluída na Meta. Nenhuma conta foi alterada.') }}</div>
+      </div>
+      <div class="actions">
+        <a class="btn btn-primary btn-block" href="/redes?aviso=recusada">{{ tr('Voltar para Redes') }}</a>
+      </div>
+    {% else %}
+      {% if sessao_ausente %}
+        <div class="callout callout-danger mb-0" role="alert">
+          <div class="callout-body">{{ tr('Sessão não encontrada neste navegador. Entre novamente em outra aba e confirme abaixo.') }}</div>
+        </div>
+      {% else %}
+        <div class="callout callout-info mb-0" role="status">
+          <div class="callout-body">
+            {{ tr_html('Autorização recebida para <strong>{marca_nome}</strong>. Confirme abaixo para vincular. Nenhuma postagem será criada automaticamente.', marca_nome=marca_nome) }}
+          </div>
+        </div>
+      {% endif %}
+
+      <form method="get" action="/integrations/social/instagram-unified" class="stack-md">
+        <input type="hidden" name="state" value="{{ state }}">
+        <input type="hidden" name="code" value="{{ code }}">
+        <input type="hidden" name="confirmar" value="1">
+        <button type="submit" class="btn btn-primary btn-block">{{ tr('Concluir conexão do Instagram') }}</button>
+      </form>
+
+      <div class="actions">
+        {% if sessao_ausente %}
+          <a class="btn btn-secondary btn-block" href="/entrar">{{ tr('Entrar no painel') }}</a>
+        {% endif %}
+        <a class="btn btn-secondary btn-block" href="/redes">{{ tr('Cancelar e voltar para Redes') }}</a>
+      </div>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

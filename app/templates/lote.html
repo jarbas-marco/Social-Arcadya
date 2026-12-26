@@ -1,0 +1,331 @@
+{% extends "layout.html" %}
+{% from "_network_icons.html" import network_icon, network_badge %}
+{% from "_resposta_que_vale.html" import resposta_que_vale, pedir_ajuste %}
+{% from "_rotulo_ia.html" import rotulo_ia %}
+{% set h = historia %}
+{% set pacote = detalhe.pecas|length > 1 %}
+{% set nome = (detalhe.lote.nome | titulo_lote_limpo) if pacote or not detalhe.pecas else (detalhe.pecas[0].titulo or detalhe.lote.nome) %}
+{% block title %}{{ nome }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set fuso_marca = detalhe.lote.marca_fuso or 'America/Sao_Paulo' %}
+{% set contas_ativas = (shell or {}).get('contas_ativas', 0) %}
+
+{% macro decidir() %}
+{% if sessao.pode_decidir and detalhe.eh_revisao_atual %}
+<section id="decisao" class="decidir" aria-label="{{ tr('Sua decisão') }}">
+  {% if estado_exibido.aprovado %}
+    <p><strong>{{ tr('Tem o ok.') }}</strong> {{ tr('Falta escolher quando sai.') if contas_ativas else tr('Para publicar, falta ligar uma conta.') }}</p>
+    <div class="decidir-botoes">
+      <a class="btn btn-primary" href="{{ '/publicacao?marca=' ~ detalhe.lote.marca_slug if contas_ativas else '/redes#conectar' }}">{{ tr('Programar envio') if contas_ativas else tr('Ligar uma conta') }}</a>
+      {{ pedir_ajuste(detalhe.lote.id, detalhe.revisao.id, sessao.csrf_token, detalhe.pecas|length) }}
+    </div>
+  {% else %}
+    <div class="decidir-botoes">
+      <form method="post" action="/lotes/{{ detalhe.lote.id }}/decisao">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <input type="hidden" name="revisao_id" value="{{ detalhe.revisao.id }}">
+        <button type="submit" name="acao" value="aprovar_sem_publicar" class="{{ 'btn-secondary' if h.pedido else 'btn-primary' }}">{{ tr('Aprovar mesmo assim') if h.pedido else (tr('Aprovar os {n} posts', n=detalhe.pecas|length) if pacote else tr('Aprovar')) }}</button>
+      </form>
+      {{ pedir_ajuste(detalhe.lote.id, detalhe.revisao.id, sessao.csrf_token, detalhe.pecas|length) }}
+    </div>
+    <p class="small">{{ tr('Aprovar não publica nada.') }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endmacro %}
+
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <div class="breadcrumb">
+        {% if voltar_agenda %}<a href="{{ voltar_agenda }}">{{ tr('← Voltar à Agenda') }}</a>{% else %}<a href="/">{{ tr('Posts') }}</a>{% endif %}
+        <span>/</span>
+        <a href="/marcas/{{ detalhe.lote.marca_slug }}">{{ detalhe.lote.marca_nome }}</a>
+      </div>
+      <h1>{{ nome }}</h1>
+      <div class="row" id="estado">
+        <span class="badge {% if estado_exibido.aprovado %}badge-ok{% elif detalhe.revisao.status == 'ajuste_solicitado' %}badge-danger{% else %}badge-warn{% endif %}">
+          {{ estado_exibido.rotulo | para_quem_ve }}
+        </span>
+        {% with origem_agente = selo_agente('post', detalhe.lote.id) %}{% include "_selo_agente.html" %}{% endwith %}
+        <span class="meta tnum">{{ tr('versão {numero}', numero=detalhe.revisao.numero) }}{% if pacote %} · {{ tr('pacote com {n} posts', n=detalhe.pecas|length) }}{% endif %}</span>
+      </div>
+    </div>
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status"><div class="callout-body">{{ aviso | traduzir }}</div></div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert"><div class="callout-body">{{ erro | traduzir }}</div></div>
+  {% endif %}
+  {% if not detalhe.eh_revisao_atual %}
+    <div class="callout callout-info"><div class="callout-body">{{ tr_html('Esta é a versão {numero}, que {resumo}. <a href="/lotes/{id}">Vale a versão {numero2}</a>.', numero=detalhe.revisao.numero, resumo=h.vista.resumo | traduzir, id=detalhe.lote.id, numero2=h.atual.numero) }}</div></div>
+  {% endif %}
+  {{ resposta_que_vale(h, fuso_marca) }}
+
+  {% if comentarios_link %}
+  <section class="card card-compact stack-sm" id="comentarios-link">
+    <h2>{{ tr('Quem viu pelo link disse') }}</h2>
+    <ul class="stack-xs">
+      {% for c in comentarios_link %}
+      <li><strong>{{ c.autor_nome }}</strong>{% if c.codigo_peca %} · {{ c.codigo_peca }}{% endif %}{% if c.timestamp_fmt %} · <span class="tnum">{{ c.timestamp_fmt }}</span>{% endif %}
+        {% if c.acao == 'pedir_ajuste' %}<span class="badge badge-warn">{{ tr('Pediu ajuste') }}</span>{% endif %}
+        <br>{{ c.texto }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if pacote %}
+  <nav class="jump-strip" aria-label="{{ tr('Ir para um post do pacote') }}">
+    {% for peca in detalhe.pecas %}
+      {% set tem_dir = tem_alerta_direitos(peca.direitos) %}
+      <a class="jump-pill{% if tem_dir %} jump-pill-warn{% endif %}" href="#peca-{{ peca.codigo_peca }}">
+        {{ network_icon(peca.redes[0] if peca.redes else 'instagram', 'xs') }}
+        <strong>{{ peca.titulo or peca.codigo_peca }}</strong>
+        {% if tem_dir %}<span class="jump-alert-dot" title="{{ tr('Direitos pendentes') }}">!</span>{% endif %}
+      </a>
+    {% endfor %}
+    {% if sessao.pode_decidir and detalhe.eh_revisao_atual %}<a class="jump-pill" href="#decisao">{{ tr('Ir para a decisão ↓') }}</a>{% endif %}
+  </nav>
+  {% endif %}
+
+  <section>
+    <div class="piece-list">
+      {% for peca in detalhe.pecas %}
+      {% set pidx = loop.index %}
+      {% set rede_principal = (peca.redes[0] if peca.redes else 'instagram') | rede_slug_canonico %}
+      {% set alerta_dir = tem_alerta_direitos(peca.direitos) %}
+      {% set arq0 = peca.arquivos[0] if peca.arquivos else none %}
+      <article class="piece-card" id="peca-{{ peca.codigo_peca }}" data-peca="{{ peca.codigo_peca }}">
+        <div class="piece-grid">
+          <div class="stack-sm">
+            <div class="post-mockup">
+              <div class="post-mockup-head">
+                <div class="row-nowrap">
+                  <span class="mockup-avatar" aria-hidden="true">{{ detalhe.lote.marca_nome[:1] | upper }}</span>
+                  <div class="mockup-author">
+                    <span class="mockup-handle">{{ detalhe.lote.marca_nome }}</span>
+                    <span class="mockup-sub">
+                      {{ peca.formato | label_formato }}{% if peca.arquivos|length > 1 %} · {{ plural(peca.arquivos|length, 'imagem', 'imagens') }}{% elif arq0 and arq0.duration_seconds %} · {{ arq0.duration_seconds | fmt_duracao }}{% endif %}
+                    </span>
+                  </div>
+                </div>
+                {{ network_icon(rede_principal, 'sm') }}
+              </div>
+
+              <div class="post-mockup-stage">
+                {% if peca.arquivos|length > 1 %}
+                  <div class="css-carousel" data-slides="{{ peca.arquivos|length }}">
+                    {% for arq in peca.arquivos %}
+                      <input class="car-radio" type="radio"
+                             name="car-{{ detalhe.revisao.id }}-{{ pidx }}"
+                             id="car-{{ pidx }}-s{{ loop.index }}"
+                             {% if loop.first %}checked{% endif %}>
+                    {% endfor %}
+
+                    <div class="car-viewport">
+                      {% for arq in peca.arquivos %}
+                        {% set url_midia = '/lotes/' ~ detalhe.lote.id ~ '/revisoes/' ~ detalhe.revisao.id ~ '/pecas/' ~ peca.codigo_peca ~ '/arquivos/' ~ loop.index0 %}
+                        {% set prev_idx = peca.arquivos|length if loop.first else loop.index - 1 %}
+                        {% set next_idx = 1 if loop.last else loop.index + 1 %}
+                        <div class="car-slide car-slide-{{ loop.index }}">
+                          <div class="car-canvas">
+                            {% if arq.mime_type.startswith('video/') %}
+                              <video controls preload="metadata" playsinline src="{{ url_midia }}#t=0.1"></video>
+                            {% else %}
+                              <img src="{{ url_midia }}" alt="{{ (peca.texto_alternativo or peca.titulo) ~ ' — ' ~ tr('Slide {i}', i=loop.index) }}"{% if arq.width and arq.height %} width="{{ arq.width }}" height="{{ arq.height }}"{% endif %}>
+                            {% endif %}
+                          </div>
+                          <div class="car-slide-bar">
+                            <span class="car-slide-indicator">{{ tr('{i} de {n}', i=loop.index, n=peca.arquivos|length) }}</span>
+                            <div class="car-slide-nav">
+                              <label class="car-step-btn" for="car-{{ pidx }}-s{{ prev_idx }}">{{ tr('‹ Anterior') }}</label>
+                              <label class="car-step-btn" for="car-{{ pidx }}-s{{ next_idx }}">{{ tr('Próximo ›') }}</label>
+                              <a class="car-dl-link" href="{{ url_midia }}?download=1">{{ tr('Baixar') }}</a>
+                            </div>
+                          </div>
+                        </div>
+                      {% endfor %}
+                    </div>
+
+                    <div class="car-thumbs" aria-label="{{ tr('Miniaturas dos slides') }}">
+                      {% for arq in peca.arquivos %}
+                        {% set url_midia = '/lotes/' ~ detalhe.lote.id ~ '/revisoes/' ~ detalhe.revisao.id ~ '/pecas/' ~ peca.codigo_peca ~ '/arquivos/' ~ loop.index0 %}
+                        <label class="car-thumb car-thumb-{{ loop.index }}" for="car-{{ pidx }}-s{{ loop.index }}" title="{{ tr('Slide {i}', i=loop.index) }}">
+                          {% if arq.mime_type.startswith('video/') %}
+                            <span class="car-thumb-vid">▶</span>
+                          {% else %}
+                            <img src="{{ url_midia }}" alt="{{ tr('Miniatura slide {i}', i=loop.index) }}">
+                          {% endif %}
+                          <span class="car-thumb-num">{{ loop.index }}</span>
+                        </label>
+                      {% endfor %}
+                    </div>
+                  </div>
+                {% else %}
+                  {% for arq in peca.arquivos %}
+                    {% set url_midia = '/lotes/' ~ detalhe.lote.id ~ '/revisoes/' ~ detalhe.revisao.id ~ '/pecas/' ~ peca.codigo_peca ~ '/arquivos/' ~ loop.index0 %}
+                    {% if arq.mime_type.startswith('video/') %}
+                      <div class="video-stage">
+                        <video controls preload="metadata" playsinline src="{{ url_midia }}#t=0.1"></video>
+                      </div>
+                      <div class="media-meta-strip">
+                        <span class="small">
+                          MP4{% if arq.duration_seconds %} · {{ arq.duration_seconds | fmt_duracao }}{% endif %}{% if arq.width and arq.height %} · {{ arq.width }}×{{ arq.height }}{% endif %}
+                        </span>
+                        <a class="car-dl-link" href="{{ url_midia }}?download=1">{{ tr('Baixar vídeo') }}</a>
+                      </div>
+                    {% else %}
+                      <div class="single-media-stage">
+                        <img src="{{ url_midia }}" alt="{{ peca.texto_alternativo or peca.titulo }}"{% if arq.width and arq.height %} width="{{ arq.width }}" height="{{ arq.height }}"{% endif %}>
+                      </div>
+                    {% endif %}
+                  {% endfor %}
+                {% endif %}
+              </div>
+
+            </div>
+          </div>
+
+          <div class="stack-md">
+            <div class="stack-xs">
+              {% if pacote %}<h2 class="piece-title">{{ peca.titulo or peca.codigo_peca }}</h2>{% endif %}
+              <div class="row">
+                {% for r in peca.redes %}{{ network_badge(r) }}{% endfor %}
+                <span class="badge tnum">{{ fmt_data_curta_pt(peca.agendado_para, fuso_marca) if peca.agendado_para else tr('Sem horário') }}</span>
+                {% if pacote and peca.aprovada and not estado_exibido.aprovado %}<span class="badge badge-ok">{{ tr('Aprovado') }}</span>{% endif %}
+              </div>
+            </div>
+
+            {% if peca.arquivos | selectattr('cortada_de', 'defined') | list %}
+              <p class="cta-note">{{ tr('Cortamos pelo centro para caber no feed do Instagram. Confira antes do ok. A original continua inteira no Estúdio.') }}</p>
+            {% endif %}
+
+            {% if alerta_dir %}
+              <div class="rights-alert" role="note">
+                <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <div class="stack-xs">
+                  <strong>{{ tr('Atenção aos direitos de voz e imagem') }}</strong>
+                  <p>{{ peca.direitos }}</p>
+                </div>
+              </div>
+            {% endif %}
+
+            {% for rede, texto in peca.legendas.items() %}
+              {% set max_c = max_chars_por_rede.get(rede | rede_slug_canonico) or max_chars_por_rede.get(rede|lower) or 2200 %}
+              <div class="stack-xs">
+                {% if peca.legendas|length > 1 or texto|length > max_c * 0.85 %}
+                <div class="row-between">
+                  <strong class="small">{{ tr('Legenda') if rede == 'padrao' else rede | label_rede }}</strong>
+                  {% if texto|length > max_c * 0.85 %}<span class="char-counter {{ 'char-over' if texto|length > max_c else 'char-near' }} tnum">{{ texto|length }} / {{ max_c }}</span>{% endif %}
+                </div>
+                {% endif %}
+                <div class="caption-box caption-editorial">{{ texto }}</div>
+              </div>
+            {% endfor %}
+            {% if peca.primeiro_comentario %}
+              <div class="cta-note"><strong>{{ tr('1º comentário automático:') }}</strong> {{ peca.primeiro_comentario }}</div>
+            {% endif %}
+            {% if peca.acao_desejada %}
+              <div class="cta-note"><strong>{{ tr('Ação desejada:') }}</strong> {{ peca.acao_desejada }}</div>
+            {% endif %}
+
+            {{ rotulo_ia(peca) }}
+            {% if not pacote %}{{ decidir() }}{% endif %}
+
+            {% if sessao.pode_editar %}
+              <div><a class="btn {{ 'btn-primary' if h.pedido else 'btn-secondary btn-sm' }}" href="/estudio?marca={{ detalhe.lote.marca_slug }}&amp;lote_id={{ detalhe.lote.id }}&amp;peca={{ peca.codigo_peca }}">{{ tr('Editar no Estúdio') }}</a></div>
+            {% endif %}
+            <details class="subtle-details">
+              <summary>{{ tr('Baixar e detalhes') }}</summary>
+              <div class="subtle-details-body stack-sm">
+                {% for arq in peca.arquivos %}
+                  <div class="row-between">
+                    <a href="/lotes/{{ detalhe.lote.id }}/revisoes/{{ detalhe.revisao.id }}/pecas/{{ peca.codigo_peca }}/arquivos/{{ loop.index0 }}?download=1">{{ tr('Baixar {nome}', nome=arq.nome) }}</a>
+                    {% if arq.width and arq.height %}<span class="small tnum">{{ arq.width }}×{{ arq.height }}</span>{% endif %}
+                  </div>
+                {% endfor %}
+                {% if peca.srt %}
+                  <a href="/lotes/{{ detalhe.lote.id }}/revisoes/{{ detalhe.revisao.id }}/pecas/{{ peca.codigo_peca }}/legendas.srt">{{ tr('Baixar legendas do vídeo (.srt)') }}</a>
+                  <pre class="srt-pre">{{ peca.srt }}</pre>
+                {% endif %}
+                {% if peca.texto_alternativo %}<p><strong>{{ tr('Descrição para quem não enxerga:') }}</strong> {{ peca.texto_alternativo }}</p>{% endif %}
+                {% if peca.direitos %}<p><strong>{{ tr('Direitos:') }}</strong> {{ peca.direitos }}</p>{% endif %}
+              </div>
+            </details>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% if pacote %}{{ decidir() }}{% endif %}
+  </section>
+
+  <section class="section" id="historico">
+    <div class="section-head"><h2>{{ tr('Histórico') }}</h2></div>
+    {% if h.linhas %}
+    <ul class="historico">
+      {% for l in h.linhas %}
+      <li>{% if l.quem %}<strong>{{ l.quem }}</strong> {% endif %}{{ l.texto | traduzir }} <span class="small tnum">{{ l.quando | fmt_dia_hora(fuso_marca) }}</span>{% if l.comentario %}<br>{{ l.comentario }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="small">{{ tr('Ninguém respondeu ainda.') }}</p>
+    {% endif %}
+    {% if h.versoes|length > 1 %}
+    <nav class="pill-nav" id="versoes" aria-label="{{ tr('Versões') }}">
+      {% for v in h.versoes %}
+        <a href="/lotes/{{ detalhe.lote.id }}{% if v.id != h.atual.id %}?revisao={{ v.id }}{% endif %}" class="pill{% if v.id == detalhe.revisao.id %} pill-active{% endif %}">{{ tr('versão {numero}', numero=v.numero) }} · {{ tr('vale agora') if v.id == h.atual.id else v.resumo | traduzir }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    {% if sessao.pode_decidir and detalhe.eh_revisao_atual %}
+    <details class="subtle-details mt-md" id="link-revisao"{% if link_recem_criado %} open{% endif %}>
+      <summary>{{ tr('Link para comentar') }}{% if links_revisao %} ({{ links_revisao|length }}){% endif %}</summary>
+      <div class="subtle-details-body stack-sm">
+        <p class="small">{{ tr('Quem abre o link vê esta versão, comenta e pede ajuste. Não aprova e não precisa de senha.') }}</p>
+        {% if link_recem_criado %}
+          <label class="field">{{ tr('Copie e envie este link') }}
+            <input type="text" readonly value="{{ link_recem_criado }}" class="uri-input">
+          </label>
+        {% endif %}
+        <form method="post" action="/lotes/{{ detalhe.lote.id }}/links-revisao" class="inline-period-form">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <input type="text" name="destinatario_nome" required maxlength="80" placeholder="{{ tr('Para quem é?') }}" aria-label="{{ tr('Para quem é o link') }}">
+          <select name="ttl_horas" aria-label="{{ tr('Validade') }}">
+            <option value="48">48h</option>
+            <option value="72" selected>72h</option>
+            <option value="168">{{ tr('7 dias') }}</option>
+          </select>
+          <button type="submit" class="btn-secondary btn-sm">{{ tr('Gerar link') }}</button>
+        </form>
+        {% if links_revisao %}
+          {% for lnk in links_revisao %}
+            <div class="inline-period-form">
+              <strong>{{ lnk.destinatario_nome }}</strong>
+              <span class="badge tnum">{{ plural(lnk.usos_count, 'resposta', 'respostas') }}</span>
+              <span class="badge {% if lnk.ativo %}badge-ok{% endif %}">{{ tr('Aberto') if lnk.ativo else tr('Não vale mais') }}</span>
+              {% if lnk.ativo %}
+                <form method="post" action="/lotes/{{ detalhe.lote.id }}/links-revisao/{{ lnk.jti }}/revogar" class="inline-period-form">
+                  <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                  <button type="submit" class="btn-secondary btn-sm">{{ tr('Encerrar link') }}</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+    </details>
+    {% endif %}
+  </section>
+
+  {% if lotes_nav and (lotes_nav.anterior or lotes_nav.proximo) %}
+  <nav class="actions" aria-label="{{ tr('Outros posts') }}">
+    {% if lotes_nav.anterior %}<a class="btn btn-secondary btn-sm" href="/lotes/{{ lotes_nav.anterior.id }}">{{ tr('← Anterior') }}</a>{% endif %}
+    {% if lotes_nav.proximo %}<a class="btn btn-secondary btn-sm" href="/lotes/{{ lotes_nav.proximo.id }}">{{ tr('Próximo →') }}</a>{% endif %}
+  </nav>
+  {% endif %}
+</main>
+{% endblock %}

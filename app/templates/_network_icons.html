@@ -1,0 +1,35 @@
+{# Macros de ícones SVG inline das 9 redes sociais (Zero CDN, Zero JS, sem IDs duplicados) #}
+{% macro network_icon(slug, size='md') %}
+{% set s = slug | rede_slug_canonico %}
+<span class="net-icon net-icon-{{ size }} net-{{ s }}" aria-hidden="true">
+  {% if s == 'instagram' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+  {% elif s == 'tiktok' %}
+    <svg viewBox="0 0 24 24" fill="none"><path d="M15.8 4.2c.7 1.8 2.1 3 3.9 3.2v2.7c-1.5-.1-2.8-.6-3.9-1.4v6.3a5.2 5.2 0 1 1-4.5-5.1v2.8a2.5 2.5 0 1 0 1.8 2.4V4.2h2.7z" fill="#25F4EE" transform="translate(-0.8,-0.5)"/><path d="M15.8 4.2c.7 1.8 2.1 3 3.9 3.2v2.7c-1.5-.1-2.8-.6-3.9-1.4v6.3a5.2 5.2 0 1 1-4.5-5.1v2.8a2.5 2.5 0 1 0 1.8 2.4V4.2h2.7z" fill="#FE2C55" transform="translate(0.8,0.5)"/><path d="M15.8 4.2c.7 1.8 2.1 3 3.9 3.2v2.7c-1.5-.1-2.8-.6-3.9-1.4v6.3a5.2 5.2 0 1 1-4.5-5.1v2.8a2.5 2.5 0 1 0 1.8 2.4V4.2h2.7z" fill="#FFFFFF"/></svg>
+  {% elif s == 'facebook' %}
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.8 20v-7.2h2.4l.4-2.8h-2.8V8.2c0-.8.2-1.4 1.4-1.4h1.5V4.3c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8V10H8.3v2.8h2.5V20h3z"/></svg>
+  {% elif s == 'threads' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.7c-.2-2.6-1.7-4.1-4.2-4.1-1.9 0-3.3.9-3.9 2.3"/><path d="M12.2 16.5c-2.5 0-4.2-1.4-4.2-3.5 0-1.9 1.5-3.1 3.9-3.1 1.7 0 3 .5 3.9 1.4"/><path d="M16 11.4c.1 3-.9 5.1-3.8 5.1"/><path d="M19.2 15.8A8 8 0 1 1 19.6 10c0 3.2-1.6 4.7-3.4 4.7-1.2 0-2-.7-2-2.1"/></svg>
+  {% elif s == 'youtube-shorts' %}
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.6 4.6c1.5.9 2 2.8 1.1 4.3l-.9 1.5.8.5c1.5.9 2 2.8 1.1 4.3-.4.6-.9 1.1-1.5 1.4l-6.1 3.4c-1.5.8-3.4.3-4.2-1.2-.8-1.5-.3-3.3 1.1-4.2l.9-.5-.8-.5c-1.5-.9-2-2.8-1.1-4.3.4-.6.9-1.1 1.5-1.4l6.1-3.4c.6-.4 1.4-.4 2 .1zM10.5 9.8v4.8l4.1-2.4-4.1-2.4z"/></svg>
+  {% elif s == 'linkedin' %}
+    <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7.2" cy="7.2" r="1.6"/><rect x="5.8" y="10.2" width="2.8" height="8.4" rx="0.5"/><path d="M11 10.2h2.6v1.2h.1c.4-.7 1.3-1.4 2.7-1.4 2.8 0 3.4 1.8 3.4 4.2v4.4H17v-3.9c0-.9 0-2.1-1.3-2.1s-1.5 1-1.5 2v4H11v-8.4z"/></svg>
+  {% elif s == 'pinterest' %}
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.2 4C7.9 4 5.5 6.9 5.5 10.1c0 1.6.9 3.1 2.2 3.6.2.1.3 0 .4-.2l.3-1.2c.1-.2 0-.3-.1-.5-.4-.5-.7-1.3-.7-2.1 0-2 1.5-3.8 4.1-3.8 2.2 0 3.7 1.4 3.7 3.4 0 2.3-1.2 4-2.7 4-.9 0-1.5-.7-1.3-1.6.3-1 .8-2.2.8-2.9 0-.7-.4-1.2-1.1-1.2-.9 0-1.6.9-1.6 2.1 0 .8.3 1.3.3 1.3l-1.1 4.6c-.3 1.2-.1 2.9 0 3.1 0 .1.2.1.2 0 .1-.1 1.3-1.7 1.7-3.1l.6-2.3c.3.6 1.2 1.1 2.1 1.1 2.8 0 4.8-2.5 4.8-5.7C18.1 6.4 15.7 4 12.2 4z"/></svg>
+  {% elif s == 'x' %}
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 4.5h2.6l-5.7 6.5 6.7 8.5h-5.2l-4.1-5.3-4.6 5.3H4.6l6.1-6.9L4.3 4.5h5.3l3.7 4.9 4.2-4.9zm-.9 13.5h1.4L8.5 5.9H7l9.6 12.1z"/></svg>
+  {% elif s == 'kwai' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="2.6"/><circle cx="15.2" cy="9" r="2.6"/><rect x="5.5" y="12.5" width="11" height="6.5" rx="2.2"/><path d="M16.5 14.3l3-1.5v5.8l-3-1.5" fill="currentColor" stroke="none"/></svg>
+  {% else %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg>
+  {% endif %}
+</span>
+{% endmacro %}
+
+{% macro network_badge(slug, nome='') %}
+{% set s = slug | rede_slug_canonico %}
+<span class="net-badge net-badge-{{ s }}">
+  {{ network_icon(s, 'xs') }}
+  <span>{{ nome or (slug | label_rede) }}</span>
+</span>
+{% endmacro %}

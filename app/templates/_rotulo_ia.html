@@ -1,0 +1,13 @@
+{# Uma linha antes do ok: vai com rótulo ou sem, e em que rede a pessoa precisa marcar no aplicativo. #}
+{% macro rotulo_ia(peca, sequencia=[]) -%}
+{% set marcados = sequencia | selectattr('feito_com_ia') | list | length %}
+{% if 0 < marcados < sequencia | length -%}
+<p class="small">{{ tr('{marcados} de {n} Stories vão com o rótulo de IA.', marcados=marcados, n=sequencia | length) }}</p>
+{%- elif not peca.feito_com_ia -%}
+<p class="small">{{ tr('Vai sem rótulo de IA.') }}</p>
+{%- else -%}
+{% set sem = redes_sem_rotulo_de_ia(peca) %}
+{% set lugar = tr('no ') ~ sem | join(tr(' nem no ')) %}
+<p class="small">{% if not sem %}{{ tr('Vai com o rótulo de IA.') }}{% elif sem | length < peca.redes | length %}{{ tr('Vai com o rótulo de IA, menos {lugar}: lá, marque você.', lugar=lugar) }}{% else %}{{ tr('Feito com IA, mas o painel não manda o rótulo {lugar}: lá, marque você.', lugar=lugar) }}{% endif %}</p>
+{%- endif %}
+{%- endmacro %}

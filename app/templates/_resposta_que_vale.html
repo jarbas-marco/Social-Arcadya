@@ -1,0 +1,38 @@
+{# O que a pessoa precisa saber antes de decidir: o ok que caiu, o que mudou ou o ajuste pedido. #}
+{% from "_diff.html" import trecho %}
+{% macro resposta_que_vale(h, fuso) %}
+{% if h.mudou %}
+<section class="aviso-ok" id="{{ 'ok-caiu' if h.mudou.ok else 'o-que-mudou' }}" role="status">
+  <strong>{% if h.mudou.ok %}{{ tr('O ok caiu porque {motivo}.', motivo=h.mudou.motivo | traduzir) }}{% else %}{{ tr('Desde a versão {versao}, {motivo}.', versao=h.mudou.versao, motivo=h.mudou.motivo | traduzir) }}{% endif %}</strong>
+  {% for t in h.mudou.trechos %}
+  <p class="aviso-ok-trecho">{% if t.titulo %}<span class="small">{{ t.titulo }}:</span> {% endif %}{{ trecho(t.tokens) }}</p>
+  {% endfor %}
+  {% if h.mudou.ok %}
+  <p class="small">{{ tr('Quem tinha dado: {quem}, {quando}. Esta versão só sai com um novo ok.', quem=h.mudou.ok.quem, quando=h.mudou.ok.quando | fmt_dia_hora(fuso)) }}</p>
+  {% elif h.mudou.pedido %}
+  <p class="small">{{ tr('{quem} tinha pedido: “{comentario}”', quem=h.mudou.pedido.quem, comentario=h.mudou.pedido.comentario) }}</p>
+  {% endif %}
+</section>
+{% elif h.pedido %}
+<section class="aviso-ok" id="pedido-ajuste" role="status">
+  <strong>{{ tr('{quem} pediu ajuste', quem=h.pedido.quem) }}</strong> <span class="small">{{ h.pedido.quando | fmt_dia_hora(fuso) }}</span>
+  <p class="aviso-ok-trecho">{{ h.pedido.comentario }}</p>
+</section>
+{% endif %}
+{% endmacro %}
+
+{# Dois botões à vista. O de ajuste abre o campo; o pedido vale para o post inteiro. #}
+{% macro pedir_ajuste(lote_id, revisao_id, csrf, quantos=1) %}
+<details class="pedir-ajuste">
+  <summary class="btn btn-secondary">{{ tr('Pedir ajuste') }}</summary>
+  <form method="post" action="/lotes/{{ lote_id }}/decisao" class="stack-sm">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="revisao_id" value="{{ revisao_id }}">
+    <div class="field">
+      <label for="comentario">{{ tr('O que precisa mudar?') }}{% if quantos > 1 %} <span class="field-hint">{{ tr('O pedido vale para os {quantos} posts do pacote.', quantos=quantos) }}</span>{% endif %}</label>
+      <textarea id="comentario" name="comentario" rows="3" minlength="3" maxlength="2000" required></textarea>
+    </div>
+    <button type="submit" name="acao" value="pedir_ajuste" class="btn-ink">{{ tr('Enviar pedido') }}</button>
+  </form>
+</details>
+{% endmacro %}

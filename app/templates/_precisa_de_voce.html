@@ -1,0 +1,32 @@
+{# O que parou e só anda com uma pessoa. Um item, um botão. #}
+{% if pendencias %}
+<section class="precisa" id="precisa-de-voce" aria-labelledby="precisa-titulo">
+  <h2 id="precisa-titulo">{{ tr('Precisa de você') }}{% if pendencias|length > 1 %} <span class="precisa-total tnum">{{ pendencias|length }}</span>{% endif %}</h2>
+  <ul class="precisa-lista">
+    {% for p in pendencias %}
+    <li class="precisa-item">
+      <div class="precisa-texto">
+        <span class="small">{{ p.marca ~ ' · ' if p.marca }}{{ p.onde | traduzir }}</span>
+        <h3>{{ p.nome | traduzir if p.nome_do_painel else p.nome }}</h3>
+        <p>{% if p.houve %}<strong>{{ p.houve | traduzir }}{% if p.quando %}{{ p.quando | fmt_dia_hora(fuso_painel()) }}{{ p.depois | traduzir }}{% endif %}</strong> {% endif %}{% if sessao.pode_decidir %}{{ p.fazer | traduzir }}{% else %}{{ tr('Avise quem aprova.') }}{% endif %}</p>
+      </div>
+      {% if sessao.pode_decidir %}
+      <div class="precisa-acao">
+        {% if p.metodo == 'post' %}
+        <form method="post" action="{{ p.url }}">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <input type="hidden" name="proximo" value="/">
+          {% for nome, valor in (p.campos or {}).items() %}<input type="hidden" name="{{ nome }}" value="{{ valor }}">{% endfor %}
+          <button type="submit" class="{{ 'btn-primary' if loop.first else 'btn-ink' }}">{{ p.botao | traduzir }}</button>
+        </form>
+        {% else %}
+        <a class="btn {{ 'btn-primary' if loop.first else 'btn-ink' }}" href="{{ p.url }}">{{ p.botao | traduzir }}</a>
+        {% endif %}
+        {% if p.alternativa %}<a class="precisa-outra" href="{{ p.alternativa }}">{{ (p.alternativa_texto | traduzir) or tr('Outras opções') }}</a>{% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

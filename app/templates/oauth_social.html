@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% set no_shell = true %}
+{% block title %}{{ tr('Conectar {nome}', nome=nome) }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="auth-shell">
+  <div class="auth-card stack-md">
+    {% if url %}
+      <h1>{{ tr_html('Conectar {nome} <span class="badge badge-warn">Experimental</span>', nome=nome) }}</h1>
+      <p>{{ tr('O provedor abre na página oficial. Se não abrir, use o botão abaixo.') }}</p>
+      <a class="btn btn-primary btn-block" href="{{ url }}" rel="noreferrer">{{ tr('Continuar no {nome}', nome=nome) }}</a>
+    {% elif erro %}
+      <h1>{{ tr('Conexão com {nome} não concluída', nome=nome) }}</h1>
+      <p role="status">{{ erro | traduzir }}</p>
+      <a class="btn btn-primary btn-block" href="/redes">{{ tr('Voltar para Redes') }}</a>
+    {% else %}
+      <h1>{{ tr('Concluir conexão com {nome}', nome=nome) }}</h1>
+      <p>{{ tr('Confirme para vincular à marca escolhida a conta que você autorizou.') }}</p>
+      <form method="post" action="{{ destino }}">
+        <input type="hidden" name="{{ campo_estado }}" value="{{ state }}">
+        <input type="hidden" name="{{ campo_codigo }}" value="{{ code }}">
+        <input type="hidden" name="csrf_token" value="{{ confirmation_csrf }}">
+        <button type="submit" class="btn btn-primary btn-block">{{ tr('Concluir conexão do {nome}', nome=nome) }}</button>
+      </form>
+      <a class="btn btn-secondary btn-block" href="/redes">{{ tr('Cancelar e voltar para Redes') }}</a>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

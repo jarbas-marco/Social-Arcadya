@@ -1,0 +1,326 @@
+{% extends "layout.html" %}
+{% from "_network_icons.html" import network_icon %}
+{% block title %}{% if marca_obj is defined and marca_obj %}{{ marca_obj.nome }} · {% endif %}{{ tr('Posts') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set ns = namespace(
+  total=0,
+  aguardando=0,
+  aprovados=0,
+  ajustes=0,
+  com_direitos=0,
+  prox_lote_id=none,
+  prox_lote_titulo='',
+  prox_ajuste_id=none,
+  prox_ajuste_titulo=''
+) %}
+{% for lote in lotes %}
+  {% set ns.total = ns.total + 1 %}
+  {% if lote.tem_alerta_direitos %}
+    {% set ns.com_direitos = ns.com_direitos + 1 %}
+  {% endif %}
+  {% if lote.estado_exibido.status == 'aguardando_decisao' %}
+    {% set ns.aguardando = ns.aguardando + 1 %}
+    {% if ns.prox_lote_id is none %}
+      {% set ns.prox_lote_id = lote.id %}
+      {% set ns.prox_lote_titulo = lote.titulo_limpo %}
+    {% endif %}
+  {% elif lote.estado_exibido.aprovado %}
+    {% set ns.aprovados = ns.aprovados + 1 %}
+  {% elif lote.revisao_status == 'ajuste_solicitado' %}
+    {% set ns.ajustes = ns.ajustes + 1 %}
+    {% if ns.prox_ajuste_id is none %}
+      {% set ns.prox_ajuste_id = lote.id %}
+      {% set ns.prox_ajuste_titulo = lote.titulo_limpo %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+
+{% set _sh = shell if (shell is defined and shell) else {} %}
+{% set contas_ativas = _sh.get('contas_ativas', 0) %}
+{% set ordens_atrasadas = _sh.get('ordens_atrasadas', 0) %}
+{% set ordens_abertas = _sh.get('ordens_abertas', 0) %}
+{% set _q_marca = ('?marca=' ~ marca_ativa) if marca_ativa else '' %}
+
+{% set acao = namespace(
+  eyebrow=tr('Próxima ação'),
+  titulo='',
+  texto='',
+  cta='',
+  href='',
+  tom='ok',
+  foco='none'
+) %}
+{% if ns.prox_lote_id %}
+  {% set acao.titulo = ns.prox_lote_titulo %}
+  {% set acao.href = '/lotes/' ~ ns.prox_lote_id %}
+  {% set acao.tom = 'warn' %}
+  {% set acao.foco = 'revisao' %}
+  {% if sessao.pode_decidir %}
+    {% set acao.texto = plural(ns.aguardando, 'post esperando o seu ok', 'posts esperando o seu ok') ~ (' · ' ~ tr('conferir direitos de voz e imagem.') if ns.com_direitos > 0 else '.') %}
+    {% set acao.cta = tr('Ver e decidir →') %}
+  {% elif sessao.pode_editar %}
+    {% set acao.texto = plural(ns.aguardando, 'post esperando o ok', 'posts esperando o ok') ~ '.' %}
+    {% set acao.cta = tr('Abrir o próximo →') %}
+  {% else %}
+    {% set acao.texto = plural(ns.aguardando, 'post esperando o ok', 'posts esperando o ok') ~ ' · ' ~ tr('acesso somente leitura.') %}
+    {% set acao.cta = tr('Ver o próximo →') %}
+  {% endif %}
+{% elif ns.aprovados > 0 and sessao.pode_gerir_redes and contas_ativas == 0 %}
+  {% set acao.titulo = tr('Falta ligar uma conta') %}
+  {% set acao.texto = plural(ns.aprovados, 'post aprovado', 'posts aprovados') ~ '. ' ~ tr('Para publicar, ligue o seu Instagram.') %}
+  {% set acao.cta = tr('Ligar conta →') %}
+  {% set acao.href = '/redes#conectar' %}
+  {% set acao.tom = 'warn' %}
+  {% set acao.foco = 'programacao' %}
+{% elif ns.aprovados > 0 and sessao.pode_gerir_redes and contas_ativas > 0 %}
+  {% set acao.titulo = tr('Programar o que foi aprovado') %}
+  {% set acao.texto = plural(ns.aprovados, 'post aprovado', 'posts aprovados') ~ ' · ' ~ plural(contas_ativas, 'conta ativa', 'contas ativas') ~ ((' · ' ~ plural(ordens_abertas, 'envio na fila', 'envios na fila')) if ordens_abertas > 0 else '') ~ '.' %}
+  {% set acao.cta = tr('Programar envio →') %}
+  {% set acao.href = '/publicacao' ~ _q_marca %}
+  {% set acao.tom = 'ok' %}
+  {% set acao.foco = 'programacao' %}
+{% elif ns.prox_ajuste_id and sessao.pode_importar %}
+  {% set acao.titulo = ns.prox_ajuste_titulo %}
+  {% set acao.texto = plural(ns.ajustes, 'post com ajuste pedido', 'posts com ajuste pedido') ~ ', ' ~ tr('à espera de uma versão nova.') %}
+  {% set acao.cta = tr('Ver o pedido →') %}
+  {% set acao.href = '/lotes/' ~ ns.prox_ajuste_id %}
+  {% set acao.tom = 'danger' %}
+  {% set acao.foco = 'revisao' %}
+{% elif sessao.pode_gerir_redes and contas_ativas == 0 %}
+  {% set acao.titulo = tr('Falta ligar uma conta') %}
+  {% set acao.texto = tr('Para publicar, ligue o seu Instagram.') %}
+  {% set acao.cta = tr('Ligar conta →') %}
+  {% set acao.href = '/redes#conectar' %}
+  {% set acao.tom = 'warn' %}
+  {% set acao.foco = 'programacao' %}
+{% else %}
+  {% set acao.titulo = tr('Posts em dia') if pendencias else tr('Tudo em dia') %}
+  {% if ordens_abertas > 0 %}
+    {% set acao.texto = plural(ordens_abertas, 'envio programado', 'envios programados') ~ ' ' ~ tr('na agenda.') %}
+  {% elif ns.aprovados > 0 %}
+    {% set acao.texto = plural(ns.aprovados, 'post aprovado', 'posts aprovados') ~ '.' %}
+  {% else %}
+    {% set acao.texto = tr('Nada esperando por você.') %}
+  {% endif %}
+  {% set acao.cta = tr('Abrir agenda →') %}
+  {% set acao.href = '/agenda' ~ _q_marca %}
+  {% set acao.tom = 'ok' %}
+  {% set acao.foco = 'none' %}
+{% endif %}
+
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      {% if marca_obj is defined and marca_obj %}
+        <div class="breadcrumb"><a href="/">{{ tr('Posts') }}</a> <span>/</span> <span>{{ marca_obj.nome }}</span></div>
+        <h1>{{ marca_obj.nome }}</h1>
+        <p class="meta">{{ marca_obj.fuso_horario | label_fuso }}</p>
+      {% else %}
+        <h1>{{ tr('Posts') }}</h1>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% include "_precisa_de_voce.html" %}
+
+  <section class="mesa-flow" aria-label="{{ tr('Como estão os posts') }}">
+    <div class="mesa-stages">
+      <div class="mesa-stage mesa-stage-step{% if acao.foco == 'revisao' %} mesa-stage-focus{% endif %}{% if ns.aguardando > 0 %} mesa-tone-warn{% elif ns.ajustes > 0 %} mesa-tone-danger{% elif ns.total > 0 %} mesa-tone-ok{% endif %}">
+        <div class="mesa-stage-head">
+          <span class="mesa-stage-dot" aria-hidden="true"></span>
+          <span class="mesa-stage-label">{{ tr('Esperando') }}</span>
+        </div>
+        <span class="mesa-stage-value">{{ ns.aguardando }}</span>
+        <span class="mesa-stage-note">
+          {% if ns.aguardando > 0 %}
+            {{ tr('o seu ok') if sessao.pode_decidir else tr('o ok') }}
+          {% elif ns.ajustes > 0 %}
+            {{ plural(ns.ajustes, 'em ajuste', 'em ajuste') }}
+          {% elif ns.total > 0 %}
+            {{ tr('Em dia') }}
+          {% else %}
+            {{ tr('Nenhum post') }}
+          {% endif %}
+        </span>
+      </div>
+
+      <div class="mesa-stage mesa-stage-step{% if ns.aprovados > 0 %} mesa-tone-ok{% endif %}">
+        <div class="mesa-stage-head">
+          <span class="mesa-stage-dot" aria-hidden="true"></span>
+          <span class="mesa-stage-label">{{ tr('Aprovados') }}</span>
+        </div>
+        <span class="mesa-stage-value">{{ ns.aprovados }}</span>
+        <span class="mesa-stage-note">
+          {% if ns.aprovados > 0 %}
+            {{ tr('Com o seu ok') }}
+          {% else %}
+            {{ tr('Nenhum ainda') }}
+          {% endif %}
+        </span>
+      </div>
+
+      <div class="mesa-stage{% if acao.foco == 'programacao' %} mesa-stage-focus{% endif %}{% if sessao.pode_gerir_redes and contas_ativas == 0 %} mesa-tone-warn{% elif ordens_abertas > 0 %} mesa-tone-ok{% endif %}">
+        <div class="mesa-stage-head">
+          <span class="mesa-stage-dot" aria-hidden="true"></span>
+          <span class="mesa-stage-label">{{ tr('Programados') }}</span>
+        </div>
+        <span class="mesa-stage-value">{{ ordens_abertas }}</span>
+        <span class="mesa-stage-note">
+          {% if sessao.pode_gerir_redes and contas_ativas == 0 %}
+            {{ tr('Sem conta ligada') }}
+          {% elif sessao.pode_gerir_redes %}
+            {{ plural(ordens_abertas, 'na fila', 'na fila') }} · {{ plural(contas_ativas, 'conta ativa', 'contas ativas') }}
+          {% else %}
+            {{ plural(ordens_abertas, 'envio programado', 'envios programados') }}
+          {% endif %}
+        </span>
+      </div>
+
+      <div class="mesa-stage mesa-stage-alert{% if ordens_atrasadas > 0 %} mesa-tone-danger{% else %} mesa-tone-ok{% endif %}">
+        <div class="mesa-stage-head">
+          <span class="mesa-stage-dot" aria-hidden="true"></span>
+          <span class="mesa-stage-label">{{ tr('Não saíram') }}</span>
+        </div>
+        <span class="mesa-stage-value">{{ ordens_atrasadas }}</span>
+        <span class="mesa-stage-note">
+          {% if ordens_atrasadas > 0 %}
+            {{ tr('Precisam de você') }}
+          {% else %}
+            {{ tr('Nenhum') }}
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    <div class="mesa-next mesa-next-{{ acao.tom }}">
+      <div class="mesa-next-body">
+        <span class="mesa-next-eyebrow">{{ acao.eyebrow }}</span>
+        <strong class="mesa-next-title">{{ acao.titulo }}</strong>
+        <p class="mesa-next-text">{{ acao.texto }}</p>
+      </div>
+      <div class="mesa-next-cta">
+        <a class="btn {{ 'btn-secondary' if pendencias else 'btn-primary' }}" href="{{ acao.href }}">{{ acao.cta }}</a>
+      </div>
+    </div>
+  </section>
+
+  {% if marcas|length > 1 or (marca_obj is defined and marca_obj and sessao.pode_importar) %}
+  <section class="section-sm">
+    {% if marcas|length > 1 %}
+    <div class="row-between">
+      <nav class="pill-nav" aria-label="{{ tr('Filtro por marca') }}">
+        <a href="/" class="pill{% if not marca_ativa %} pill-active{% endif %}">{{ tr('Todas ({n})', n=marcas|length) }}</a>
+        {% for m in marcas %}
+          <a href="/marcas/{{ m.slug }}" class="pill{% if marca_ativa == m.slug %} pill-active{% endif %}" title="{{ m.fuso_horario | label_fuso }}">{{ m.nome }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% endif %}
+
+    {% if marca_obj is defined and marca_obj and sessao.pode_importar %}
+    <div class="mt-md">
+      <details class="panel-toggle">
+        <summary>{{ tr('Trazer um pacote pronto (.zip)') }}</summary>
+        <div class="panel-toggle-body">
+          <form method="post" action="/marcas/{{ marca_obj.slug }}/importar" enctype="multipart/form-data" class="stack-md">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <div class="field">
+              <label for="pacote">{{ tr('Arquivo .zip') }}</label>
+              <input id="pacote" name="pacote" type="file" accept=".zip,application/zip" required>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-ink">{{ tr('Trazer pacote') }}</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="section">
+    <h2 class="sr-only">{{ tr('Todos os posts') }}</h2>
+
+    {% if not lotes %}
+      <div class="empty-promise">
+        <div class="empty-promise-ghost" aria-hidden="true">
+          <div class="empty-ghost-slot"></div>
+          <div class="empty-ghost-slot"></div>
+          <div class="empty-ghost-slot"></div>
+        </div>
+        <div class="empty-promise-body">
+          <div class="stack-xs">
+            <span class="empty-promise-title">{{ tr('Nenhum post ainda') }}</span>
+            <span class="empty-promise-text">{{ tr('Crie um no Estúdio ou peça ao seu agente. Ele aparece aqui, esperando o ok.') }}</span>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div class="grid-lotes">
+        {% for lote in lotes %}
+        {% set aprovado = lote.estado_exibido.aprovado %}
+        <article class="lote-card{% if lote.eh_semana_atual %} lote-card-current{% endif %}">
+          {% if lote.thumbs %}
+          <a class="lote-mosaic mosaic-n{{ lote.thumbs|length }}" href="/lotes/{{ lote.id }}" aria-label="{{ tr('Abrir miniaturas de {titulo_limpo}', titulo_limpo=lote.titulo_limpo) }}">
+            {% for t in lote.thumbs %}
+              {% if t.is_video %}
+                <div class="mosaic-tile mosaic-img-tile capa-video">
+                  <video src="{{ t.url }}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-label="{{ t.titulo }}"></video>
+                  <span class="mosaic-slides-pill">{{ tr('Vídeo') }}{% if t.duration_label %} · {{ t.duration_label }}{% endif %}</span>
+                </div>
+              {% else %}
+                <div class="mosaic-tile mosaic-img-tile">
+                  <img src="{{ t.url }}" alt="{{ t.titulo }}">
+                  {% if t.slides_count > 1 %}
+                    <span class="mosaic-slides-pill">{{ tr('{slides_count} imagens', slides_count=t.slides_count) }}</span>
+                  {% endif %}
+                </div>
+              {% endif %}
+            {% endfor %}
+          </a>
+          {% endif %}
+
+          <div class="lote-card-body">
+            <div class="stack-sm">
+              <div class="row-between">
+                <div class="row">
+                  <span class="small">{{ lote.marca_nome }}</span>
+                  {% with origem_agente = selo_agente('post', lote.id) %}{% include "_selo_agente.html" %}{% endwith %}
+                </div>
+                <span class="badge {% if aprovado %}badge-ok{% elif lote.revisao_status == 'ajuste_solicitado' %}badge-danger{% else %}badge-warn{% endif %}">
+                  {{ lote.estado_exibido.rotulo | para_quem_ve }}
+                </span>
+              </div>
+
+              <h3 class="lote-card-title">
+                <a href="/lotes/{{ lote.id }}">{{ lote.titulo_limpo }}</a>
+              </h3>
+
+              <p class="lote-card-summary tnum">{{ lote.resumo_editorial }}{% if lote.quando %} · {{ lote.quando | fmt_data_curta_pt(lote.marca_fuso) }}{% endif %}</p>
+
+              {% if lote.tem_alerta_direitos %}
+                <div>
+                  <span class="badge badge-warn">
+                    <svg class="warn-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    {{ tr('Conferir direitos de voz e imagem') }}
+                  </span>
+                </div>
+              {% endif %}
+            </div>
+
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

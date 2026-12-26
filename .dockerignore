@@ -1,0 +1,15 @@
+*
+!LICENSE
+!*.md
+!pyproject.toml
+!requirements.txt
+!requirements-dev.txt
+!requirements-midia.txt
+!app
+!demo
+!tests
+!docs
+!ops
+!compose.yaml
+**/__pycache__
+**/*.pyc

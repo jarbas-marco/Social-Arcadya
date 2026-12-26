@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Páginas autorizadas') }} · Social Arcadya{% endblock %}
+{% block body %}<main class="page"><header class="page-head"><div class="page-head-main">
+<h1>{{ tr('Vincular página ao produto') }}</h1><p class="meta">{{ tr('Escolha uma identidade que a própria Meta confirmou para esta conta.') }}</p></div>
+<a class="btn btn-secondary btn-sm" href="{{ url_for('anuncios_pagina', marca=marca) }}">{{ tr('Voltar aos anúncios') }}</a></header>
+{% if paginas %}<section class="card card-compact"><form method="post" action="/anuncios/paginas/vincular" class="stack-sm">
+<input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}"><input type="hidden" name="marca" value="{{ marca }}">
+<input type="hidden" name="conta_id" value="{{ central.conta_id }}">
+<div class="field"><label for="prod">{{ tr('Produto') }}</label><select id="prod" required name="marca_produto">{% for m in central.destinos_autorizados %}<option value="{{ m.slug }}">{{ m.nome }}</option>{% endfor %}</select></div>
+<div class="field"><label for="pag">{{ tr('Página na Meta') }}</label><select id="pag" required name="pagina_id"><option value="">{{ tr('Selecione uma página') }}</option>{% for p in paginas %}<option value="{{ p.pagina_id }}">{{ p.nome }}{% if p.instagram_id %} · {{ tr('Instagram vinculado') }}{% endif %}</option>{% endfor %}</select></div>
+<p class="meta">{{ tr('O Instagram só é vinculado quando a Meta confirma que pertence à página escolhida.') }}</p>
+<button class="btn btn-primary" type="submit">{{ tr('Vincular ao produto') }}</button></form></section>
+{% else %}<p class="callout">{{ tr('A Meta não devolveu nenhuma página anunciável para esta conta. Nenhum vínculo foi criado.') }}</p>{% endif %}
+</main>{% endblock %}

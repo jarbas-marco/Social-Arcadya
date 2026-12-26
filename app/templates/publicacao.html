@@ -1,0 +1,452 @@
+{% extends "layout.html" %}
+{% from "_network_icons.html" import network_icon, network_badge %}
+{% from "_opcoes_video_tiktok.html" import opcoes_video_tiktok %}
+{% from "_sem_confirmacao.html" import sem_confirmacao %}
+{% block title %}{{ tr('Publicação') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set _sh = shell if (shell is defined and shell) else {} %}
+{% set tem_pecas = pecas_aprovadas|length > 0 %}
+{% set tem_contas = contas_marca|length > 0 %}
+{% set prontos_passos = (1 if tem_pecas else 0) + (1 if tem_contas else 0) %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Publicação') }}</h1>
+    </div>
+    {% if marcas|length > 1 %}
+    <div class="page-head-actions">
+      <nav class="pill-nav" aria-label="{{ tr('Filtro por marca') }}">
+        <a href="/publicacao" class="pill{% if not marca_ativa %} pill-active{% endif %}">{{ tr('Todas as marcas') }}</a>
+        {% for m in marcas %}
+          <a href="/publicacao?marca={{ m.slug }}" class="pill{% if marca_ativa == m.slug %} pill-active{% endif %}">{{ m.nome }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">
+        {{ aviso | traduzir }}
+        {% if escolher_novo_envio %}{{ tr('A publicação original não está disponível para reagendar.') }}{% endif %}
+        {% if agendamento_salvo %}
+          {% set salvo = agendamento_salvo %}
+          <strong class="tnum">{{ salvo.agendado_local | fmt_local }}</strong>
+          {% if salvo.modo == 'manual_assistido' %}· {{ tr('Publicação manual') }}{% endif %}
+          <a href="{{ url_for('agenda', marca=salvo.marca_slug, dia=salvo.agendado_local_input[:10],
+                              item=salvo.lote_id ~ '-' ~ salvo.revisao_id ~ '-' ~ salvo.codigo_peca,
+                              destino=salvo.id, _anchor='previa-peca') }}">{{ tr('Ver na Agenda →') }}</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <section>
+    {% if not tem_pecas or not tem_contas %}
+      <div class="readiness-card stack-md">
+        <div class="row-between">
+          <h2>{{ tr('Para publicar, falta') }}</h2>
+          <span class="badge {% if prontos_passos == 2 %}badge-ok{% elif prontos_passos == 1 %}badge-info{% else %}badge-warn{% endif %}">
+            {{ tr('{prontos_passos} de 2 prontos', prontos_passos=prontos_passos) }}
+          </span>
+        </div>
+
+        <div class="grid-2">
+          <div class="readiness-step {% if tem_pecas %}readiness-done{% else %}readiness-pending{% endif %}">
+            <div class="row-between">
+              <div class="row">
+                <span class="step-num">{{ '✓' if tem_pecas else '1' }}</span>
+                <strong>{{ tr('Aprovar um post') }}</strong>
+              </div>
+              <span class="badge {% if tem_pecas %}badge-ok{% else %}badge-warn{% endif %}">
+                {% if tem_pecas %}{{ plural(pecas_aprovadas|length, 'aprovado', 'aprovados') }}{% else %}{{ tr('Nenhum ainda') }}{% endif %}
+              </span>
+            </div>
+            <p class="small">
+              {% if tem_pecas %}
+                {{ tr('Já dá para programar.') }}
+              {% else %}
+                {{ tr('Só sai o que tem o seu ok.') }}
+              {% endif %}
+            </p>
+            <div>
+              {% if _sh.get('proximo_lote_id') %}
+                <a class="btn {{ 'btn-primary' if not tem_pecas else 'btn-secondary' }} btn-sm" href="/lotes/{{ _sh.get('proximo_lote_id') }}">{{ tr('Ver o próximo →') }}</a>
+              {% else %}
+                <a class="btn {{ 'btn-primary' if not tem_pecas else 'btn-secondary' }} btn-sm" href="/">{{ tr('Abrir posts →') }}</a>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="readiness-step {% if tem_contas %}readiness-done{% else %}readiness-pending{% endif %}">
+            <div class="row-between">
+              <div class="row">
+                <span class="step-num">{{ '✓' if tem_contas else '2' }}</span>
+                <strong>{{ tr('Ligar uma conta') }}</strong>
+              </div>
+              <span class="badge {% if tem_contas %}badge-ok{% else %}badge-warn{% endif %}">
+                {{ plural(contas_marca|length, 'conta ativa', 'contas ativas') }}
+              </span>
+            </div>
+            <p class="small">
+              {% if tem_contas %}
+                {{ tr('Conta ligada.') }}
+              {% else %}
+                {{ tr('É por ela que o post sai.') }}
+              {% endif %}
+            </p>
+            <div>
+              <a class="btn {{ 'btn-primary' if (tem_pecas and not tem_contas) else 'btn-secondary' }} btn-sm" href="/redes#onda-1">
+                {{ tr('Conectar Instagram →') }}
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div class="section-head">
+        <div>
+          <h2>{{ tr('Programar envio') }}</h2>
+          <p class="section-desc">{{ tr('O horário salvo aparece na Agenda.') }}</p>
+        </div>
+      </div>
+
+      {% if grupos_perfis %}
+        <details class="panel-toggle">
+          <summary>{{ tr('Agendar em vários perfis') }}</summary>
+          <div class="panel-toggle-body stack-md">
+            <p class="small">{{ tr('Escolha uma publicação avulsa e de 2 a 50 perfis da mesma marca e rede. Sequências de Stories continuam no envio individual.') }}</p>
+            {% for grupo in grupos_perfis %}
+              <form method="post" action="/ordens/perfis" class="card stack-md">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="rede" value="{{ grupo.rede }}">
+                <input type="hidden" name="modo" value="{{ grupo.modo }}">
+                <h3>{{ grupo.perfis[0].marca_nome }} · {{ grupo.rede | label_rede }} · {{ grupo.modo | label_modo }}{% if grupo.opcoes %} · {{ tr('Vídeos') }}{% endif %}</h3>
+                <div class="form-row-2">
+                  <label class="field">{{ tr('Publicação aprovada') }}
+                    <select name="peca_ref" required>
+                      <option value="" selected disabled>{{ tr('Selecione uma publicação') }}</option>
+                      {% for p in grupo.pecas %}
+                        <option value="{{ p.lote_id }}:{{ p.revisao_id }}:{{ p.peca_id }}">
+                          {{ titulo_peca_limpo(p.codigo_peca, p.peca_titulo) }} · {{ p.formato | label_formato }} · {{ tr('{lote_nome} (versão {revisao_rotulo})', lote_nome=p.lote_nome, revisao_rotulo=p.revisao_rotulo[1:]) }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label class="field">{{ tr('Agendar para ({marca_fuso})', marca_fuso=grupo.perfis[0].marca_fuso) }}
+                    <input type="datetime-local" name="agendado_para" required>
+                  </label>
+                </div>
+                <fieldset class="agenda-tiktok-fieldset stack-sm">
+                  <legend>{{ tr('Perfis de destino') }}</legend>
+                  {% for c in grupo.perfis %}
+                    <label class="checkbox-row">
+                      <input type="checkbox" name="conta_id" value="{{ c.id }}">
+                      <span>{{ c.nome }} · #{{ c.id }}</span>
+                    </label>
+                  {% endfor %}
+                </fieldset>
+                {% if grupo.opcoes %}{{ opcoes_video_tiktok(grupo.opcoes) }}{% endif %}
+                {% if grupo.modo == 'manual_assistido' %}
+                  <p class="small">{{ tr('O Social separa o material e você publica no aplicativo.') }}</p>
+                  <div><button class="btn-primary" type="submit">{{ tr('Separar material') }}</button></div>
+                {% else %}
+                  <div><button class="btn-primary" type="submit">{{ tr('Agendar nos perfis selecionados') }}</button></div>
+                {% endif %}
+              </form>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+      <form method="post" action="/ordens" class="card stack-md">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="peca_ref">{{ tr('Publicação aprovada') }}</label>
+            <select id="peca_ref" name="peca_ref" required>
+              {% if escolher_novo_envio %}<option value="" selected disabled>{{ tr('Selecione uma publicação') }}</option>{% endif %}
+              {% for p in pecas_aprovadas %}
+                {% set ref = p.lote_id ~ ':' ~ p.revisao_id ~ ':' ~ p.peca_id ~ (':sequencia' if p.sequencia else '') %}
+                <option value="{{ ref }}"{% if ref == peca_ref_ativa %} selected{% endif %}>
+                  {% if p.sequencia %}
+                    {{ p.sequencia.titulo }} · {{ tr('Sequência de {total} Stories', total=p.sequencia.total) }}
+                  {% else %}
+                    {{ titulo_peca_limpo(p.codigo_peca, p.peca_titulo) }} · {{ p.formato | label_formato }}
+                  {% endif %}
+                  · {{ tr('{marca_nome} (versão {revisao_rotulo})', marca_nome=p.marca_nome, revisao_rotulo=p.revisao_rotulo[1:]) }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="conta_id">{{ tr('Conta de destino') }}</label>
+            <select id="conta_id" name="conta_id" required>
+              {% if escolher_conta %}<option value="" selected disabled>{{ tr('Selecione uma conta') }}</option>{% endif %}
+              {% for c in contas_marca %}
+                <option value="{{ c.id }}"{% if c.desconectada %} disabled{% elif (c.id|string) == conta_id_ativa %} selected{% endif %}>
+                  {% if contas_marca|length > 1 %}{{ c.marca_nome }} · #{{ c.id }} · {% endif %}{{ conta_label_limpo(c.rede_slug | label_rede, c.nome) }} — {{ c.modo | label_modo }}{% if c.desconectada %} {{ tr('(desconectada)') }}{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="agendado_para">{{ tr_html('Agendar para <span class="field-hint">(fuso da marca)</span>') }}</label>
+            <input id="agendado_para" type="datetime-local" name="agendado_para" required>
+          </div>
+          <div class="actions actions-start">
+            <button type="submit" name="acao" value="salvar_agendamento" class="btn-primary">{{ tr('Salvar agendamento') }}</button>
+          </div>
+        </div>
+        <details class="subtle-details">
+          <summary>{{ tr('Sem escolher data e hora') }}</summary>
+          <div class="subtle-details-body stack-sm">
+            <p id="publicacao-sem-data" class="small">{{ tr('O horário previsto é o que veio com o post. Em conta manual, o Social só separa o material.') }}</p>
+            <div class="actions">
+              <button type="submit" name="acao" value="usar_previsao" class="btn-secondary btn-sm" formnovalidate
+                      aria-describedby="publicacao-sem-data">{{ tr('Usar horário previsto') }}</button>
+              <button type="submit" name="acao" value="publicar_agora" class="btn-secondary btn-sm" formnovalidate>{{ tr('Publicar agora') }}</button>
+            </div>
+          </div>
+        </details>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2 class="tnum">{{ tr('Envios ({n})', n=ordens|length) }}</h2>
+      <a class="btn btn-secondary btn-sm" href="/agenda{% if marca_ativa %}?marca={{ marca_ativa }}{% endif %}">{{ tr('Ver na agenda →') }}</a>
+    </div>
+
+    {% if not ordens %}
+      <div class="empty-promise">
+        <div class="empty-promise-body">
+          <div class="stack-xs">
+            <span class="empty-promise-title">{{ tr('Nenhum envio programado') }}</span>
+            <span class="empty-promise-text">{{ tr('Depois do ok, escolha quando sai. O envio e o link do post aparecem aqui.') }}</span>
+          </div>
+        </div>
+      </div>
+    {% else %}
+      <div class="order-list">
+        {% for o in ordens %}
+        {% set tone = 'order-ok' if o.status == 'publicada' else ('order-danger' if o.status in ('falhou', 'bloqueada') else ('order-warn' if o.status in ('atrasado_decisao', 'incerta') else 'order-info')) %}
+        {% set badge_cls = 'badge-ok' if o.status == 'publicada' else ('badge-danger' if o.status in ('falhou', 'bloqueada') else ('badge-warn' if o.status in ('atrasado_decisao', 'incerta') else 'badge-primary')) %}
+        <article class="order-card {{ tone }} stack-md" id="ordem-{{ o.id }}">
+          <div class="row-between row-top">
+            <div class="stack-xs">
+              <div class="small row-nowrap">
+                {{ network_icon(o.rede_slug, 'xs') }}
+                <span><strong>{{ o.marca_nome }}</strong> · {{ conta_label_limpo(o.rede_nome, o.conta_nome) }} · #{{ o.conta_id }} · {{ tr('{lote_nome} (versão {revisao_rotulo})', lote_nome=o.lote_nome | titulo_lote_limpo, revisao_rotulo=o.revisao_rotulo[1:]) }}</span>
+              </div>
+              <h3>{{ titulo_peca_limpo(o.codigo_peca, o.peca_titulo) }}</h3>
+            </div>
+            <div class="row">
+              <span class="badge {% if o.modo == 'automatico' %}badge-ok{% else %}badge-info{% endif %}">{{ o.modo | label_modo }}</span>
+              <span class="badge {{ badge_cls }}">{{ o.status_label | traduzir }}</span>
+            </div>
+          </div>
+
+          <div class="row meta">
+            <strong class="tnum">{{ o.agendado_local | fmt_local }}</strong>
+            <span>· {{ o.autorizado_por_username }}</span>
+            {% if o.detalhe %}
+              <span>· {{ o.detalhe | label_detalhe_ordem }}</span>
+            {% endif %}
+          </div>
+
+          {% if o.status == 'publicada' and (o.rede_url or o.rede_post_id) %}
+            <div class="subpanel-ok row-between">
+              <span class="small text-ok">
+                <strong>{{ tr('Publicação confirmada') }}</strong>{% if o.rede_post_id %} · ID <code>{{ o.rede_post_id }}</code>{% endif %}
+              </span>
+              {% if o.rede_url %}
+                <a class="btn btn-secondary btn-sm" href="{{ o.rede_url }}" target="_blank" rel="noreferrer">{{ tr('Abrir publicação ↗') }}</a>
+              {% endif %}
+            </div>
+          {% elif o.status == 'removida' %}
+            <p class="small">{{ tr('Recibo original:') }} <code>{{ o.rede_post_id }}</code></p>
+          {% endif %}
+
+          {% if o.pode_registrar_remocao_story %}
+            <details class="subtle-details">
+              <summary>{{ tr('Registrar remoção no Instagram') }}</summary>
+              <form method="post" action="{{ url_for('registrar_remocao_story_route', ordem_id=o.id) }}" class="subtle-details-body stack-sm">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="recibo" value="{{ o.rede_post_id }}">
+                <p class="small">{{ tr('Apague este Story no Instagram antes de confirmar. O recibo original permanece salvo.') }}</p>
+                <div>
+                  <button type="submit" name="removido_no_instagram" value="sim" class="btn-secondary btn-sm">{{ tr('Já apaguei este Story no Instagram') }}</button>
+                </div>
+              </form>
+            </details>
+          {% endif %}
+
+          {% if o.aguarda_decisao %}
+            <form method="post" action="/ordens/{{ o.id }}/atrasada" class="subpanel-warn stack-sm">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="proximo" value="/publicacao">
+              <strong class="text-warn">{{ tr('O post não saiu.') if o.detalhe.startswith('nao_saiu') else tr('A rede recusou o envio.') if o.status == 'falhou' else (tr('É preciso um novo ok.') if o.ok_perdido else (tr('O envio foi barrado.') if o.status == 'bloqueada' else tr('Passou de 2h do horário.'))) }} {{ tr('Escolha como seguir:') }}</strong>
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="pub-reag-{{ o.id }}">{{ tr('Novo horário') }} <span class="field-hint">({{ o.marca_fuso | label_fuso }})</span></label>
+                  <input id="pub-reag-{{ o.id }}" type="datetime-local" name="novo_agendamento">
+                </div>
+                <div class="actions">
+                  <button type="submit" name="decisao" value="publicar_agora" class="btn-ink btn-sm">{{ tr('Publicar agora') }}</button>
+                  <button type="submit" name="decisao" value="reagendar" class="btn-secondary btn-sm">{{ tr('Reagendar') }}</button>
+                  <button type="submit" name="decisao" value="cancelar" class="btn-danger btn-sm">{{ tr('Cancelar') }}</button>
+                </div>
+              </div>
+            </form>
+          {% endif %}
+
+          {% if o.modo == 'manual_assistido' and o.status in ('intencao', 'atrasado_decisao') %}
+            <div class="manual-kit-grid">
+              <div class="stack-sm">
+                <div class="caption-box">{{ o.legenda_rede or tr('(sem legenda)') }}</div>
+                {% if o.arquivos or o.url_srt %}
+                  <div class="chip-downloads">
+                    {% for arq in o.arquivos %}
+                      <a class="download-chip" href="{{ arq.url_download }}">↓ {{ arq.nome }}</a>
+                    {% endfor %}
+                    {% if o.url_srt %}
+                      <a class="download-chip" href="{{ o.url_srt }}">{{ tr('↓ Legendas .srt') }}</a>
+                    {% endif %}
+                  </div>
+                {% endif %}
+                {% if o.texto_alternativo %}
+                  <details class="subtle-details mt-sm">
+                    <summary>{{ tr('Ver texto alternativo') }}</summary>
+                    <div class="subtle-details-body">{{ o.texto_alternativo }}</div>
+                  </details>
+                {% endif %}
+              </div>
+
+              <form method="post" action="/ordens/{{ o.id }}/recibo-manual" class="subpanel stack-sm">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="proximo" value="/publicacao">
+                <div>
+                  <h3>{{ tr('Você já publicou?') }}</h3>
+                  <p class="small">{{ tr('Cole o link do post.') }}</p>
+                </div>
+                <div class="field">
+                  <label for="pub-url-{{ o.id }}">{{ tr('Link do post') }}</label>
+                  <input id="pub-url-{{ o.id }}" type="text" name="rede_url" required placeholder="https://...">
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="pub-pid-{{ o.id }}">{{ tr('Número do post (opcional)') }}</label>
+                    <input id="pub-pid-{{ o.id }}" type="text" name="rede_post_id" maxlength="128" placeholder="987654321">
+                  </div>
+                  <div class="field">
+                    <label for="pub-obs-{{ o.id }}">{{ tr('Observação') }}</label>
+                    <input id="pub-obs-{{ o.id }}" type="text" name="observacao" maxlength="300" placeholder="{{ tr('Publicado no app') }}">
+                  </div>
+                </div>
+                <div class="actions">
+                  <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar link') }}</button>
+                </div>
+              </form>
+            </div>
+          {% endif %}
+
+          {% if o.modo == 'automatico' and o.status in ('aceita', 'incerta') %}
+            {{ sem_confirmacao(o, sessao.csrf_token, '/publicacao') }}
+          {% endif %}
+
+          {% if o.status in ('intencao', 'aceita') %}
+            <div class="actions order-actions-rule">
+              {% if o.modo == 'automatico' and o.status == 'intencao' and not o.agendado_para %}
+                <form method="post" action="/ordens/{{ o.id }}/executar">
+                  <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                  <button type="submit" class="btn-ink btn-sm">{{ tr('Enviar agora') }}</button>
+                </form>
+              {% endif %}
+              {% if o.status in ('intencao', 'aceita') %}
+                <form method="post" action="/ordens/{{ o.id }}/cancelar">
+                  <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                  <input type="hidden" name="proximo" value="/publicacao">
+                  <button type="submit" class="btn-danger btn-sm">{{ tr('Cancelar envio') }}</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+          {% set utm_ordem = utms_ordens.get((o.peca_id, o.rede_slug)) if utms_ordens is defined else none %}
+          {% if utm_ordem %}
+            <div class="stack-xs">
+              <div class="row-between">
+                <span class="small"><strong>{{ tr('Link curto ({rede_nome}):', rede_nome=o.rede_nome) }}</strong></span>
+                <span class="badge tnum">{{ plural(utm_ordem.cliques_humanos or 0, 'clique', 'cliques') }}</span>
+              </div>
+              <code class="uri-input">{{ public_url }}{{ utm_ordem.caminho_curto }}</code>
+              <span class="small">UTM: <code>{{ utm_ordem.url_final }}</code></span>
+            </div>
+          {% elif sessao.pode_importar %}
+            <form method="post" action="/trafego/utm/gerar-peca" class="row">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="marca" value="{{ o.marca_slug }}">
+              <input type="hidden" name="lote_id" value="{{ o.lote_id }}">
+              <input type="hidden" name="peca_id" value="{{ o.peca_id }}">
+              <input type="hidden" name="rede" value="{{ o.rede_slug }}">
+              <input type="hidden" name="voltar_para" value="/publicacao{% if marca_ativa %}?marca={{ marca_ativa }}{% endif %}">
+              <label class="sr-only" for="utm-dest-{{ o.id }}">{{ tr('URL de destino') }}</label>
+              <input id="utm-dest-{{ o.id }}" type="url" name="url_destino" placeholder="https://..." required>
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Criar link para medir cliques') }}</button>
+            </form>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  {% if intencoes %}
+  <section class="section">
+    <details class="panel-toggle">
+      <summary class="tnum">{{ tr('Aprovações antigas para agendar ({n})', n=intencoes|length) }}</summary>
+      <div class="panel-toggle-body p-0">
+        <p class="meta p-4">{{ tr('Isto é só o ok. O que saiu está em Envios.') }}</p>
+        {% if not intencoes %}
+          <p class="meta p-4">{{ tr('Nenhuma intenção registrada.') }}</p>
+        {% else %}
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Quando') }}</th>
+                <th>{{ tr('Marca') }}</th>
+                <th>{{ tr('Post') }}</th>
+                <th>{{ tr('Versão') }}</th>
+                <th>{{ tr('Quem aprovou') }}</th>
+                <th>{{ tr('Status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+            {% for i in intencoes %}
+              <tr>
+                <td class="tnum">{{ i.criado_em | fmt_datahora }}</td>
+                <td>{{ i.marca_nome }}</td>
+                <td><a href="/lotes/{{ i.lote_id }}">{{ i.lote_nome | titulo_lote_limpo }}</a></td>
+                <td>{{ i.revisao_rotulo[1:] }}</td>
+                <td>{{ i.username }}</td>
+                <td>
+                  <span class="badge badge-info">{{ i.status | label_intencao }}</span>
+                  {% if i.conferir_ordem_publicada %}
+                    <span class="badge badge-warn">{{ tr('Já saiu nesta versão: confira') }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+      </div>
+    </details>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

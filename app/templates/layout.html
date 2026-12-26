@@ -1,0 +1,22 @@
+{% set _sessao = sessao if (sessao is defined and sessao) else (g.sessao if (g is defined and g.sessao) else none) %}
+{% set _use_shell = _sessao and not (no_shell is defined and no_shell) %}
+{# Camadas Design Web v3 compiladas no bundle imutável:
+   _styles.css design/01-tokens.css design/02-tipo-espaco.css design/03-cor-forma.css
+   design/04-areas.css design/05-movimento.css design/06-acabamento.css #}
+<!doctype html>
+<html lang="{{ CODIGO_HTML[idioma_atual()] }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{% block title %}Social Arcadya{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F172A'/%3E%3Cpath d='M16 6L7 25h4.2l1.8-4h6l1.8 4H25L16 6zm-1.7 11.4L16 13l1.7 4.4h-3.4z' fill='%23FFFFFF'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ studio_css_url }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body{% if _use_shell %} class="has-shell"{% endif %}>
+  {% if _use_shell %}<div class="app-shell">{% block topbar %}{% include "_shell.html" %}{% endblock %}<div class="app-canvas">{% if request.path == '/redes' %}{% include "_avisos_conexao.html" %}{% endif %}{% endif %}
+  {% block body %}{% endblock %}
+  {% if _use_shell %}</div></div>{% endif %}
+</body>
+</html>

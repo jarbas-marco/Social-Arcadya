@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Cobrança da Meta') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <header class="page-head"><div class="page-head-main"><h1>{{ tr('Cobrança da Meta') }}</h1>
+    <p class="meta">{{ tr('Conta de anúncios central') }} · {{ tr('valores em reais, consultados agora na Meta.') }}</p></div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('anuncios_pagina', marca=marca) }}">{{ tr('Voltar aos anúncios') }}</a></header>
+  <section class="card card-compact" aria-label="{{ tr('Resumo da conta') }}"><div class="metric-strip resumo-cobranca">
+    {% for titulo, valor, legenda in valores %}
+    <div class="metric-strip-item"><span class="metric-strip-label">{{ titulo | traduzir }}</span>
+      <strong class="metric-strip-value tnum">{{ valor | traduzir }}</strong><span class="metric-strip-foot">{{ legenda | traduzir }}</span></div>
+    {% endfor %}
+  </div></section>
+  <p class="meta">{{ tr('Esta é uma consulta, não uma fatura. O Social não realiza pagamentos nem altera o cartão ou o limite da conta.') }}</p>
+</main>{% endblock %}

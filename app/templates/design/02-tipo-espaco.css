@@ -1,0 +1,391 @@
+/* ==========================================================================
+   Social Arcadya · Design Layer v3 — 02 Tipografia, Ritmo e Alinhamento
+   ========================================================================== */
+
+body {
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+/* Degrau 6 — Display / Títulos principais e números-foco (28–36px) */
+h1,
+.page h1,
+.page-narrow h1 {
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.agenda-v26 .agenda-head h1 {
+  font-size: var(--fs-display-agenda);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.kpi-value,
+.metric-strip-value,
+.mesa-stage-value {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.store-big-num {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* Degrau 5 — Foco secundário / cabeçalho autônomo (24px) */
+.auth-card h1,
+.agenda-v26 .agenda-day-title h2,
+.agenda-v26 .agenda-preview h2 {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+
+/* Degrau 4 — Títulos de seção e card/peça (18px) */
+h2,
+.lote-card-title,
+.piece-title,
+.agenda-v26 .agenda-day-head strong,
+.agenda-arrow,
+.car-arrow {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+/* Degrau 3 — Corpo padrão, legendas e h3 (16px / 1.5) */
+p,
+h3,
+.brand,
+.brand-title,
+.subtitle,
+.caption-box,
+.agenda-v26 .agenda-copy p,
+.agenda-v26 .agenda-day-flow h3,
+.legal-card p,
+.welcome-banner-body p,
+.spotlight-body p,
+.checkbox-row,
+.metric-val,
+.empty-state p,
+.mesa-next-title {
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+h3,
+.brand,
+.brand-title,
+.agenda-v26 .agenda-day-flow h3,
+.mesa-next-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.metric-val {
+  font-weight: 700;
+}
+
+.caption-box {
+  line-height: 1.55;
+}
+
+/* Degrau 2 — Controles, navegação, formulários, tabelas e apoio (14px) */
+button,
+.btn,
+.btn-sm,
+button.btn-sm,
+label,
+input[type="text"],
+input[type="password"],
+input[type="date"],
+input[type="datetime-local"],
+input[type="email"],
+input[type="url"],
+input[type="file"],
+input[type="file"]::file-selector-button,
+select,
+textarea,
+.nav-link,
+.workspace-meta,
+.pill,
+.breadcrumb,
+.user-avatar,
+.mockup-avatar,
+.user-name,
+.section-desc,
+.meta,
+.step-card-body p,
+.step-cta,
+.kpi-label,
+.kpi-foot,
+.callout,
+.rights-alert,
+.rights-alert strong,
+.cta-note,
+.lote-card-summary,
+.lote-cta,
+.jump-pill,
+.download-chip,
+.mockup-handle,
+table,
+tr.day-divider td,
+details.panel-toggle > summary,
+details.subtle-details > summary,
+details.tech-details > summary,
+.subtle-details-body,
+.tech-details-body,
+.wave1-step-content,
+.auth-footer,
+.chart-empty,
+.agenda-v26 .agenda-segment,
+.agenda-v26 .agenda-destination,
+.agenda-v26 .agenda-day-title > span,
+.agenda-v26 .agenda-muted,
+.agenda-v26 .agenda-next,
+.agenda-v26 .agenda-review-group h4,
+.agenda-v26 .agenda-mixed-review,
+.agenda-v26 .agenda-slides,
+.agenda-v26 .agenda-media-nav,
+.agenda-v26 .agenda-story-name,
+.agenda-v26 .agenda-original,
+.agenda-v26 .agenda-extras,
+.agenda-v26 .agenda-extras summary,
+.agenda-v26 .agenda-extras li,
+.empty-promise-title,
+.empty-promise-text,
+.nav-toggle-btn,
+.nav-mobile-page,
+.mesa-next-text {
+  font-size: var(--fs-sm);
+  letter-spacing: 0;
+}
+
+button,
+.btn,
+.btn-sm,
+label,
+.user-name,
+.mockup-handle,
+.step-cta,
+.lote-cta,
+.download-chip,
+details > summary,
+.rights-alert strong,
+tr.day-divider td,
+.agenda-v26 .agenda-next,
+.agenda-v26 .agenda-mixed-review,
+.agenda-v26 .agenda-media-counter,
+.agenda-v26 .agenda-destination-label {
+  font-weight: 600;
+}
+
+/* Degrau 1 — Metadados, etiquetas, selos, códigos e gráficos SVG (12px) */
+.badge,
+.nav-count,
+.nav-group-label,
+.step-eyebrow,
+.step-num,
+thead th,
+.small,
+.field-hint,
+code,
+.code-tag,
+.small code,
+.kpi-foot code,
+.char-counter,
+.cal-legend-item,
+.mockup-sub,
+.mockup-schedule,
+.mosaic-slides-pill,
+.mosaic-dur,
+.mosaic-video-tag,
+.mosaic-video-code,
+.car-thumb-num,
+.car-slide-bar,
+.car-step-btn,
+.car-dl-link,
+.car-thumb-vid,
+.jump-label,
+.jump-meta,
+.jump-alert-dot,
+.user-role,
+.net-badge,
+.null-cell,
+.srt-pre,
+.uri-input,
+.agenda-v26 .agenda-mini,
+.agenda-v26 .agenda-day-head span,
+.agenda-v26 .agenda-day small,
+.agenda-v26 .agenda-card-line,
+.agenda-v26 .agenda-pin,
+.agenda-v26 .agenda-place,
+.agenda-v26 .agenda-all-slides figure,
+.chart-axis-text,
+.chart-val-text,
+.chart-null-dash,
+.metric-strip-label,
+.metric-strip-foot,
+.piece-check-meta,
+.nav-mobile-group,
+.nav-mobile-sep,
+.mesa-stage-label,
+.mesa-stage-note,
+.mesa-next-eyebrow {
+  font-size: var(--fs-xs);
+}
+.nav-group-label,
+.step-eyebrow,
+.mesa-stage-label,
+.mesa-next-eyebrow {
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+thead th {
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* Prompt 13 — Números tabulares em todos os dados, datas, contadores e paginadores */
+.tnum,
+time,
+.nav-count,
+.kpi-value,
+.metric-strip-value,
+.mesa-stage-value,
+.store-big-num,
+.metric-val,
+.char-counter,
+.step-num,
+.badge,
+.cal-legend-item,
+.mosaic-dur,
+.mosaic-slides-pill,
+.mockup-sub,
+.mockup-schedule,
+.media-meta-strip,
+.car-slide-indicator,
+.car-thumb-num,
+.jump-meta,
+.agenda-day-head strong,
+.agenda-day small,
+.agenda-mini,
+.agenda-card-line,
+.agenda-destination-meta,
+.agenda-media-counter,
+.agenda-next,
+.spotlight-body,
+.chart-axis-text,
+.chart-val-text,
+table,
+input[type="date"],
+input[type="datetime-local"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ritmo 8px */
+.page {
+  max-width: 1200px;
+  padding: var(--space-8) var(--space-8) 72px;
+}
+
+.page-narrow {
+  max-width: 760px;
+  padding: var(--space-10) var(--space-6) 72px;
+}
+
+.page-head {
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.page-head-main {
+  gap: var(--space-2);
+}
+
+.section { margin-top: var(--space-8); }
+.section-sm { margin-top: var(--space-6); }
+.section-head { margin-bottom: var(--space-4); gap: var(--space-2) var(--space-4); }
+
+.stack-xs { gap: var(--space-1); }
+.stack-sm { gap: var(--space-2); }
+.stack-md { gap: var(--space-4); }
+.stack-lg { gap: var(--space-6); }
+
+.row { gap: var(--space-2); }
+.row-between { gap: var(--space-2) var(--space-4); }
+.row-nowrap { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: nowrap; }
+.row-top { align-items: flex-start; }
+.row-gap-md { gap: var(--space-3); }
+.mt-0 { margin-top: 0; }
+.mt-sm { margin-top: var(--space-2); }
+.mt-md { margin-top: var(--space-4); }
+.mb-0 { margin-bottom: 0; }
+.mb-md { margin-bottom: var(--space-4); }
+.p-0 { padding: 0; }
+.p-4 { padding: var(--space-4); }
+.actions-start { justify-content: flex-start; }
+
+/* Prompt 10 — Alinhamento óptico de ícones e controles */
+.nav-link svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.store-icon-google svg {
+  transform: translateX(1px);
+}
+
+.callout-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+
+.rights-alert .callout-icon {
+  margin-top: 2px;
+}
+
+.warn-inline-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  h1,
+  .page h1,
+  .page-narrow h1,
+  .agenda-v26 .agenda-head h1 {
+    letter-spacing: -0.025em;
+  }
+}

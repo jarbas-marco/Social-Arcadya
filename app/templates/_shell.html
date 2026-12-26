@@ -1,0 +1,211 @@
+{% set _sessao = sessao if (sessao is defined and sessao) else (g.sessao if (g is defined and g.sessao) else none) %}
+{% if _sessao %}
+{% set p = request.path %}
+{% set on_lotes = (p == '/' or p.startswith('/marcas/') or p.startswith('/lotes/')) %}
+{% set on_sistema = p.startswith('/sistema') %}
+{% set on_senha = p == '/minha-senha' %}
+{% set on_agentes = p.startswith('/agentes') %}
+{% set on_estudio = p.startswith('/estudio') %}
+{% set on_agenda = p.startswith('/agenda') %}
+{% set on_publicacao = p.startswith('/publicacao') %}
+{% set on_redes = p.startswith('/redes') %}
+{% set on_trafego = p.startswith('/trafego') %}
+{% set on_anuncios = p.startswith('/anuncios') %}
+{% set on_relatorios = p.startswith('/relatorios') %}
+
+{% set in_crescimento = (on_trafego or on_anuncios) %}
+{% set in_gestao = (on_relatorios or on_redes or on_sistema or on_agentes or on_senha) %}
+{% set in_editorial = (on_lotes or on_estudio or on_agenda or on_publicacao or (not in_crescimento and not in_gestao)) %}
+
+{% set _sh = shell if (shell is defined and shell) else {} %}
+
+{% set pend_lotes = _sh.get('lotes_pendentes', 0) %}
+{% set pend_atrasos = _sh.get('ordens_atrasadas', 0) %}
+{% set ordens_abertas = _sh.get('ordens_abertas', 0) %}
+{% set pend_editorial = pend_lotes + pend_atrasos %}
+{% set crit_editorial = pend_atrasos %}
+
+{% set pend_trafego = _sh.get('alertas_trafego', 0) %}
+{% set pend_crescimento = pend_trafego %}
+
+{% set contas_ativas = _sh.get('contas_ativas', 0) %}
+{% set sem_conta_gestao = 1 if (_sessao.pode_gerir_redes and contas_ativas == 0) else 0 %}
+
+{% set pend_total = pend_editorial + pend_crescimento %}
+{% set crit_total = crit_editorial + pend_crescimento %}
+
+{% set grupo_ativo_label = tr('Crescimento') if in_crescimento else (tr('Gestão') if in_gestao else tr('Editorial')) %}
+{% set secao_ativa_label = (
+  tr('Posts') if on_lotes else (
+  tr('Estúdio') if on_estudio else (
+  tr('Agenda') if on_agenda else (
+  tr('Publicação') if on_publicacao else (
+  tr('Tráfego') if on_trafego else (
+  tr('Anúncios') if on_anuncios else (
+  tr('Relatórios') if on_relatorios else (
+  tr('Redes') if on_redes else (
+  tr('Agentes') if on_agentes else (
+  tr('Sistema') if on_sistema else (
+  tr('Minha senha') if on_senha else 'Social Arcadya'))))))))))) %}
+
+<aside class="sidebar" aria-label="{{ tr('Navegação do estúdio') }}">
+  <div class="sidebar-head">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L4 20h4.2l1.6-3.8h4.4L15.8 20H20L12 3z"/>
+          <path d="M10.4 13L12 9.2 13.6 13h-3.2z" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <span class="brand-title">Social Arcadya</span>
+    </a>
+
+    {% if _sh.get('marcas_shell') %}
+      {% set mlist = _sh.get('marcas_shell') %}
+      <div class="workspace-meta">
+        <span class="ws-dot" aria-hidden="true"></span>
+        <span class="ws-name">
+          {% if mlist|length == 1 %}{{ mlist[0].nome }}{% else %}{{ plural(mlist|length, 'marca ativa', 'marcas ativas') }}{% endif %}
+        </span>
+      </div>
+    {% endif %}
+  </div>
+
+  <input type="checkbox" id="sidebar-nav-toggle" class="nav-toggle-input sr-only">
+  <div class="sidebar-mobile-bar">
+    <div class="nav-mobile-current">
+      <span class="nav-mobile-group">{{ grupo_ativo_label }}</span>
+      <span class="nav-mobile-sep" aria-hidden="true">/</span>
+      <strong class="nav-mobile-page">{{ secao_ativa_label }}</strong>
+      {% if pend_total > 0 %}
+        <span class="nav-count {% if crit_total > 0 %}nav-count-danger{% else %}nav-count-warn{% endif %}" title="{{ tr('Pendências abertas') }}">{{ pend_total }}</span>
+      {% elif sem_conta_gestao %}
+        <span class="nav-dot nav-dot-warn" title="{{ tr('Nenhuma conta conectada') }}" aria-label="{{ tr('Nenhuma conta conectada') }}"></span>
+      {% endif %}
+    </div>
+    <label for="sidebar-nav-toggle" class="nav-toggle-btn">
+      <span class="nav-toggle-open">{{ tr('Áreas') }}</span>
+      <span class="nav-toggle-close">{{ tr('Fechar') }}</span>
+    </label>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="{{ tr('Navegação principal') }}">
+    <div class="nav-group{% if in_editorial %} nav-group-active{% endif %}">
+      <div class="nav-group-head">
+        <span class="nav-group-label">{{ tr('Editorial') }}</span>
+        {% if pend_editorial > 0 %}
+          <span class="nav-count {% if crit_editorial > 0 %}nav-count-danger{% else %}nav-count-warn{% endif %}" title="{{ tr('Pendências editoriais') }}">{{ pend_editorial }}</span>
+        {% endif %}
+      </div>
+      <div class="nav-group-links">
+        <a class="nav-link" href="/"{% if on_lotes %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span class="nav-link-text">{{ tr('Posts') }}</span>
+          {% if pend_lotes > 0 %}
+            <span class="nav-count nav-count-warn" title="{{ tr('Posts esperando o ok') }}">{{ pend_lotes }}</span>
+          {% endif %}
+        </a>
+        <a class="nav-link" href="/estudio"{% if on_estudio %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span class="nav-link-text">{{ tr('Estúdio') }}</span>
+        </a>
+        <a class="nav-link" href="/agenda"{% if on_agenda %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span class="nav-link-text">{{ tr('Agenda') }}</span>
+          {% if pend_atrasos > 0 %}
+            <span class="nav-count nav-count-danger" title="{{ tr('Posts que não saíram') }}">{{ pend_atrasos }}</span>
+          {% endif %}
+        </a>
+        {% if _sessao.pode_gerir_redes %}
+        <a class="nav-link" href="/publicacao"{% if on_publicacao %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span class="nav-link-text">{{ tr('Publicação') }}</span>
+          {% if ordens_abertas > 0 %}
+            <span class="nav-count nav-count-muted" title="{{ tr('Envios na fila') }}">{{ ordens_abertas }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="nav-group{% if in_crescimento %} nav-group-active{% endif %}">
+      <div class="nav-group-head">
+        <span class="nav-group-label">{{ tr('Crescimento') }}</span>
+        {% if pend_crescimento > 0 %}
+          <span class="nav-count nav-count-danger" title="{{ tr('Alertas de crescimento') }}">{{ pend_crescimento }}</span>
+        {% endif %}
+      </div>
+      <div class="nav-group-links">
+        <a class="nav-link" href="/trafego"{% if on_trafego %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          <span class="nav-link-text">{{ tr('Tráfego') }}</span>
+          {% if pend_trafego > 0 %}
+            <span class="nav-count nav-count-danger" title="{{ tr('Alertas prioritários de tráfego') }}">{{ pend_trafego }}</span>
+          {% endif %}
+        </a>
+        <a class="nav-link" href="/anuncios"{% if on_anuncios %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+          <span class="nav-link-text">{{ tr('Anúncios') }}</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="nav-group{% if in_gestao %} nav-group-active{% endif %}">
+      <div class="nav-group-head">
+        <span class="nav-group-label">{{ tr('Gestão') }}</span>
+        {% if sem_conta_gestao %}
+          <span class="nav-dot nav-dot-warn" title="{{ tr('Nenhuma conta conectada') }}" aria-label="{{ tr('Nenhuma conta conectada') }}"></span>
+        {% endif %}
+      </div>
+      <div class="nav-group-links">
+        <a class="nav-link" href="/relatorios"{% if on_relatorios %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span class="nav-link-text">{{ tr('Relatórios') }}</span>
+        </a>
+        {% if pode_administrar_agentes(_sessao) %}
+        <a class="nav-link" href="/agentes"{% if on_agentes %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13v2"/><path d="M15 13v2"/></svg>
+          <span class="nav-link-text">{{ tr('Agentes') }}</span>
+        </a>
+        {% endif %}
+        {% if _sessao.pode_gerir_redes %}
+        <a class="nav-link" href="/redes"{% if on_redes %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span class="nav-link-text">{{ tr('Redes') }}</span>
+          {% if contas_ativas == 0 %}
+            <span class="nav-dot nav-dot-warn" title="{{ tr('Nenhuma conta conectada') }}" aria-label="{{ tr('Nenhuma conta conectada') }}"></span>
+          {% else %}
+            <span class="nav-count nav-count-muted" title="{{ tr('Contas ativas') }}">{{ contas_ativas }}</span>
+          {% endif %}
+        </a>
+        {% endif %}
+        {% if _sessao.administrador %}
+        <a class="nav-link" href="/sistema"{% if on_sistema %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="nav-link-text">{{ tr('Sistema') }}</span>
+        </a>
+        {% endif %}
+        <a class="nav-link" href="/minha-senha"{% if on_senha %} aria-current="page"{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span class="nav-link-text">{{ tr('Minha senha') }}</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="sidebar-foot">
+    <div class="user-card" title="{{ _sessao.username }} · {{ _sessao.papel | label_papel }}">
+      <span class="user-avatar" aria-hidden="true">{{ (_sessao.nome or _sessao.username)[:1] | upper }}</span>
+      <div class="user-meta">
+        <span class="user-name">{{ _sessao.nome or _sessao.username }}</span>
+        <span class="user-role">{{ _sessao.papel | label_papel }}</span>
+      </div>
+    </div>
+    {% include "_idioma.html" %}
+    <form class="logout-form" method="post" action="/sair">
+      <input type="hidden" name="csrf_token" value="{{ _sessao.csrf_token }}">
+      <button type="submit" class="btn-secondary btn-sm logout-btn">{{ tr('Sair') }}</button>
+    </form>
+  </div>
+</aside>
+{% endif %}

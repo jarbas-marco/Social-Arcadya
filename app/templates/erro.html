@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Aviso') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="auth-shell">
+  <div class="auth-card stack-md">
+    <div class="row">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L4 20h4.2l1.6-3.8h4.4L15.8 20H20L12 3z"/>
+          <path d="M10.4 13L12 9.2 13.6 13h-3.2z" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <h1>{{ tr('Não foi possível concluir') }}</h1>
+    </div>
+    <div class="callout callout-danger mb-0" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ message | em_palavras }}</div>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary btn-block" href="{{ back_url if (back_url is defined and back_url) else '/' }}">{{ back_label | traduzir if (back_label is defined and back_label) else tr('Voltar aos posts') }}</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

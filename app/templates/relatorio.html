@@ -1,0 +1,385 @@
+{% extends "layout.html" %}
+{% from "_network_icons.html" import network_icon %}
+{% block title %}{{ tr('Relatório semanal') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Relatório semanal') }}</h1>
+      {% if relatorio.marca %}
+        <p class="meta">
+          <strong>{{ relatorio.marca.nome }}</strong> · {{ relatorio.marca.fuso_horario | label_fuso }} · <strong class="tnum">{{ relatorio.periodo.inicio | fmt_data_br }}</strong> {{ tr('a') }} <strong class="tnum">{{ relatorio.periodo.fim | fmt_data_br }}</strong>
+        </p>
+      {% else %}
+        <p class="meta">{{ tr('Nenhuma marca autorizada para este usuário.') }}</p>
+      {% endif %}
+    </div>
+    {% if relatorio.marca %}
+    <div class="page-head-actions">
+      <a class="btn btn-secondary btn-sm" href="/api/relatorios/semanal?marca={{ relatorio.marca.slug }}&inicio={{ relatorio.periodo.inicio }}&fim={{ relatorio.periodo.fim }}">{{ tr('Exportar JSON ↗') }}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ erro | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% if relatorio.marca %}
+  <section class="card card-compact">
+    <form method="get" action="/relatorios" aria-label="{{ tr('Filtro de relatório semanal') }}">
+      <div class="filter-bar">
+        <div class="field">
+          <label for="f-marca">{{ tr('Marca') }}</label>
+          <select id="f-marca" name="marca">
+            {% for m in relatorio.marcas %}
+              <option value="{{ m.slug }}" {% if m.slug == relatorio.marca.slug %}selected{% endif %}>{{ m.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-inicio">{{ tr('Início') }}</label>
+          <input id="f-inicio" name="inicio" type="date" value="{{ relatorio.periodo.inicio }}" required>
+        </div>
+        <div class="field">
+          <label for="f-fim">{{ tr('Fim') }}</label>
+          <input id="f-fim" name="fim" type="date" value="{{ relatorio.periodo.fim }}" required>
+        </div>
+        <div>
+          <button type="submit" class="btn-primary btn-block">{{ tr('Aplicar período') }}</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="section-sm" aria-label="{{ tr('Resumo do período') }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item{% if relatorio.resumo_ordens.publicadas > 0 %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Publicadas') }}</span>
+        <span class="metric-strip-value">{{ relatorio.resumo_ordens.publicadas }}</span>
+      </div>
+      <div class="metric-strip-item{% if relatorio.resumo_ordens.falhas_bloqueadas > 0 %} metric-danger{% endif %}">
+        <span class="metric-strip-label">{{ tr('Falhas ou incertas') }}</span>
+        <span class="metric-strip-value">{{ relatorio.resumo_ordens.falhas_bloqueadas }}</span>
+      </div>
+      <div class="metric-strip-item{% if relatorio.resumo_ordens.atrasadas > 0 %} metric-warn{% endif %}">
+        <span class="metric-strip-label">{{ tr_html('Atrasadas (&gt;2h)') }}</span>
+        <span class="metric-strip-value">{{ relatorio.resumo_ordens.atrasadas }}</span>
+        {% if relatorio.resumo_ordens.atrasadas > 0 %}
+          <span class="metric-strip-foot"><a href="/agenda?marca={{ relatorio.marca.slug }}">{{ tr('Decidir na agenda →') }}</a></span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% set cr = relatorio.get('crescimento') or {} %}
+  {% set cr_trf = cr.get('trafego') or {} %}
+  <section id="trafego" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Tráfego no período') }}</h2>
+      </div>
+    </div>
+
+    <div>
+      <article class="card stack-sm">
+        <div class="row-between">
+          <strong>{{ tr('Tráfego e aquisição') }}</strong>
+          {% if cr_trf.get('alertas_count', 0) > 0 %}
+            <span class="badge badge-danger">{{ plural(cr_trf.alertas_count, 'alerta', 'alertas') }}</span>
+          {% elif cr_trf.get('tem_dados') %}
+            <span class="badge badge-ok">{{ tr('Ativo') }}</span>
+          {% else %}
+            <span class="badge">{{ tr('Sem leitura') }}</span>
+          {% endif %}
+        </div>
+        {% if cr_trf.get('tem_dados') %}
+          <p class="small tnum">
+            {{ tr('Investimento:') }} <strong>{{ cr_trf.investimento_reais | fmt_moeda_brl }}</strong>
+            · {{ tr('Sessões:') }} <strong>{{ cr_trf.sessoes_web }}</strong>
+          </p>
+          <p class="small tnum">
+            {{ tr('Cliques pagos:') }} <strong>{{ cr_trf.cliques_pagos }}</strong>
+            · {{ tr('Conv. mídia:') }} <strong>{{ cr_trf.conversoes_midia | fmt_num_limpo }}</strong>
+            {% if cr_trf.roas is not none %} · ROAS <strong>{{ cr_trf.roas }}x</strong>{% endif %}
+          </p>
+        {% else %}
+          <p class="small">{{ tr('Nenhuma campanha ou sessão importada neste intervalo ({links}).', links=plural(cr_trf.get('utms_count', 0), 'link UTM', 'links UTM')) }}</p>
+        {% endif %}
+        <div>
+          <a class="btn btn-secondary btn-sm" href="/trafego?marca={{ relatorio.marca.slug }}&inicio={{ relatorio.periodo.inicio }}&fim={{ relatorio.periodo.fim }}">{{ tr('Abrir tráfego →') }}</a>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section id="publicadas" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('O que saiu e métricas 24h / 72h') }}</h2>
+        <p class="section-desc">{{ tr('Nomes nativos de cada rede') }} · {{ tr('nunca somadas.') }}</p>
+      </div>
+    </div>
+
+    {% if not relatorio.publicadas %}
+      <div class="empty-ok-line">
+        <span>{{ tr('Nenhuma publicação confirmada neste período.') }}</span>
+      </div>
+    {% else %}
+      <div class="order-list">
+        {% for o in relatorio.publicadas %}
+        <article class="order-card order-ok stack-md">
+          <div class="row-between row-top">
+            <div class="stack-xs">
+              <div class="small row-nowrap">
+                {{ network_icon(o.rede_slug, 'xs') }}
+                <span><strong>{{ conta_label_limpo(o.rede_nome, o.conta_nome) }}</strong> · <strong class="tnum">{{ o.publicada_local | fmt_local }}</strong></span>
+              </div>
+              <h3>{{ titulo_peca_limpo(o.codigo_peca, o.peca_titulo) }}</h3>
+            </div>
+            <div class="row">
+              <span class="badge {% if o.modo == 'automatico' %}badge-ok{% else %}badge-info{% endif %}">{{ o.modo | label_modo }}</span>
+              {% if o.status == 'removida' %}
+                <span class="badge badge-info">{{ o.status_label | traduzir }}</span>
+              {% elif o.rede_url %}
+                <a class="btn btn-secondary btn-sm" href="{{ o.rede_url }}" rel="noopener noreferrer" target="_blank">{{ tr('Abrir publicação ↗') }}</a>
+              {% endif %}
+            </div>
+          </div>
+
+          <p class="small">{{ tr('Recibo:') }} <code>{{ o.rede_post_id or '—' }}</code></p>
+
+          <div class="grid-2">
+            <div class="card-subtle stack-sm">
+              <span class="small"><strong>{{ tr('Janela 24h') }}</strong></span>
+              {% if o.metricas['24h'] %}
+                <ul class="metric-list">
+                  {% for m in o.metricas['24h'] %}
+                    <li class="metric-item">
+                      <span><code>{{ m.nome_metrica_nativa | traduzir }}</code> <span class="small">({{ m.origem | traduzir }})</span></span>
+                      <span class="metric-val">{{ m.valor }}{% if m.unidade %} {{ m.unidade | traduzir }}{% endif %}</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small">{{ tr('Ainda não coletado.') }}</p>
+              {% endif %}
+            </div>
+
+            <div class="card-subtle stack-sm">
+              <span class="small"><strong>{{ tr('Janela 72h') }}</strong></span>
+              {% if o.metricas['72h'] %}
+                <ul class="metric-list">
+                  {% for m in o.metricas['72h'] %}
+                    <li class="metric-item">
+                      <span><code>{{ m.nome_metrica_nativa | traduzir }}</code> <span class="small">({{ m.origem | traduzir }})</span></span>
+                      <span class="metric-val">{{ m.valor }}{% if m.unidade %} {{ m.unidade | traduzir }}{% endif %}</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small">{{ tr('Ainda não coletado.') }}</p>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+
+  <section id="perfil-social" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Crescimento por rede e criativos líderes') }}</h2>
+      </div>
+    </div>
+
+    {% if relatorio.perfil_social and relatorio.perfil_social.tem_dados %}
+      <div class="table-card mb-md">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Rede (isolada)') }}</th>
+              <th class="th-num">{{ tr('Seguidores') }}</th>
+              <th class="th-num">{{ tr('Saldo no período') }}</th>
+              <th class="th-num">{{ tr('Alcance do perfil') }}</th>
+              <th class="th-num">{{ tr('Visitas ao perfil') }}</th>
+              <th class="th-num">{{ tr('Cliques na bio') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for prd in relatorio.perfil_social.por_rede %}
+            <tr>
+              <td><span class="row-nowrap">{{ network_icon(prd.rede_slug, 'xs') }}<strong>{{ prd.rede_nome }}</strong></span></td>
+              <td class="td-num tnum">{% if prd.seguidores_atual is not none %}{{ prd.seguidores_atual }}{% else %}—{% endif %}</td>
+              <td class="td-num tnum">
+                {% if prd.delta_seguidores is not none %}
+                  {% if prd.delta_seguidores > 0 %}+{{ prd.delta_seguidores }}{% else %}{{ prd.delta_seguidores }}{% endif %}
+                {% else %}—{% endif %}
+              </td>
+              <td class="td-num tnum">{{ prd.alcance_periodo }}</td>
+              <td class="td-num tnum">{{ prd.visitas_periodo }}</td>
+              <td class="td-num tnum">{{ prd.cliques_bio_periodo }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    {% if relatorio.ranking_organico %}
+      <div class="grid-2 mb-md">
+        {% for rk in relatorio.ranking_organico %}
+        <div class="card card-compact stack-sm">
+          <div class="row-between">
+            <span class="row-nowrap">{{ network_icon(rk.rede_slug, 'xs') }}<strong>{{ tr('Top {rede_nome}', rede_nome=rk.rede_nome) }}</strong></span>
+            <span class="badge">{{ tr('por') }} <code>{{ rk.metrica_referencia | traduzir }}</code></span>
+          </div>
+          <div class="table-card">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>{{ tr('Criativo') }}</th>
+                  <th class="th-num">{{ rk.metrica_referencia | traduzir }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for it in rk.itens %}
+                <tr>
+                  <td class="tnum">{{ loop.index }}</td>
+                  <td>
+                    <a href="/lotes/{{ it.lote_id }}"><strong>{{ titulo_peca_limpo(it.codigo_peca, it.titulo) }}</strong></a>
+                    <div class="small">{{ it.janela_horas }}h</div>
+                  </td>
+                  <td class="td-num tnum"><strong>{{ it.valor }}</strong>{% if it.unidade %} {{ it.unidade | traduzir }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% if sessao.pode_importar and relatorio.contas_marca %}
+      <details class="card card-compact panel-toggle">
+        <summary>{{ tr('Registrar indicadores diários de perfil') }}</summary>
+        <div class="subtle-details-body mt-md">
+          <form method="post" action="/relatorios/perfil-social" class="stack-md">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ relatorio.marca.slug }}">
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="ps-conta">{{ tr('Conta') }}</label>
+                <select id="ps-conta" name="conta_id" required>
+                  {% for c in relatorio.contas_marca %}
+                    <option value="{{ c.id }}">{{ conta_label_limpo(c.rede_nome, c.nome) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field">
+                <label for="ps-data">{{ tr('Data') }}</label>
+                <input id="ps-data" name="data" type="date" value="{{ relatorio.periodo.fim }}" required>
+              </div>
+              <div class="field">
+                <label for="ps-seg">{{ tr('Seguidores totais') }}</label>
+                <input id="ps-seg" name="seguidores" type="number" min="0" placeholder="{{ tr('Ex.: 12400') }}">
+              </div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="ps-alc">{{ tr('Alcance do perfil') }}</label>
+                <input id="ps-alc" name="alcance_perfil" type="number" min="0" placeholder="0">
+              </div>
+              <div class="field">
+                <label for="ps-vis">{{ tr('Visitas ao perfil') }}</label>
+                <input id="ps-vis" name="visitas_perfil" type="number" min="0" placeholder="0">
+              </div>
+              <div class="field">
+                <label for="ps-bio">{{ tr('Cliques na bio') }}</label>
+                <input id="ps-bio" name="cliques_bio" type="number" min="0" placeholder="0">
+              </div>
+            </div>
+            <div>
+              <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar números do dia') }}</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    {% endif %}
+  </section>
+
+  <section id="ocorrencias" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Falhas, bloqueios e atrasos') }}</h2>
+    </div>
+    {% if not relatorio.falhas_bloqueadas and not relatorio.atrasadas %}
+      <div class="empty-ok-line">
+        <span class="empty-ok-dot" aria-hidden="true"></span>
+        <span>{{ tr('Nenhuma ocorrência no período.') }}</span>
+      </div>
+    {% else %}
+      <div class="stack-md">
+        {% if relatorio.falhas_bloqueadas %}
+          <div class="stack-xs">
+            <h3>{{ tr('Falhas, bloqueios e ordens incertas') }}</h3>
+            <div class="table-card">
+              <table>
+                <thead><tr><th>{{ tr('Post') }}</th><th>{{ tr('Conta') }}</th><th>{{ tr('Status') }}</th><th>{{ tr('Detalhe') }}</th></tr></thead>
+                <tbody>
+                  {% for o in relatorio.falhas_bloqueadas %}
+                  <tr>
+                    <td><strong>{{ titulo_peca_limpo(o.codigo_peca, o.peca_titulo) }}</strong></td>
+                    <td>{{ conta_label_limpo(o.rede_nome, o.conta_nome) }}</td>
+                    <td><span class="badge badge-danger">{{ o.status_label | traduzir }}</span></td>
+                    <td>{{ o.detalhe | label_detalhe_ordem if o.detalhe else '—' }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if relatorio.atrasadas %}
+          <div class="stack-xs">
+            <h3>{{ tr_html('Atrasadas (&gt;2h)') }}</h3>
+            <div class="table-card">
+              <table>
+                <thead><tr><th>{{ tr('Post') }}</th><th>{{ tr('Conta') }}</th><th>{{ tr('Horário original') }}</th><th class="th-num">{{ tr('Ação') }}</th></tr></thead>
+                <tbody>
+                  {% for o in relatorio.atrasadas %}
+                  <tr>
+                    <td><strong>{{ titulo_peca_limpo(o.codigo_peca, o.peca_titulo) }}</strong></td>
+                    <td>{{ conta_label_limpo(o.rede_nome, o.conta_nome) }}</td>
+                    <td class="tnum">{{ o.agendado_local | fmt_local }}</td>
+                    <td class="td-num"><a class="btn btn-warn btn-sm" href="/agenda?marca={{ relatorio.marca.slug }}">{{ tr('Decidir na agenda →') }}</a></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  {% endif %}
+
+</main>
+{% endblock %}

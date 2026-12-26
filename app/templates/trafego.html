@@ -1,0 +1,1113 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Tráfego') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set km = painel.get('kpis_midia') or {} %}
+{% set wb = painel.get('web') or {} %}
+{% set cc = painel.get('conta_central') or {} %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr_html('Tráfego <span class="badge badge-warn">Experimental</span>') }}</h1>
+      {% if painel.marca %}
+        <p class="meta">
+          <strong>{{ painel.marca.nome }}</strong> · {{ painel.marca.fuso_horario | label_fuso }}
+          · <strong class="tnum">{{ painel.periodo.inicio | fmt_data_br }}</strong> {{ tr('a') }} <strong class="tnum">{{ painel.periodo.fim | fmt_data_br }}</strong>
+          ({{ plural(painel.periodo.dias, 'dia', 'dias') }})
+        </p>
+      {% else %}
+        <p class="meta">{{ tr('Nenhuma marca autorizada para este usuário.') }}</p>
+      {% endif %}
+    </div>
+    {% if painel.marca %}
+    <div class="page-head-actions">
+      <a class="btn btn-secondary btn-sm" href="/anuncios?marca={{ painel.marca.slug }}">{{ tr('Anúncios Meta') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/anuncios/google?marca={{ painel.marca.slug }}">{{ tr('Google Ads (experimental)') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/anuncios/tiktok?marca={{ painel.marca.slug }}">{{ tr('TikTok Ads (experimental)') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/api/trafego/painel?marca={{ painel.marca.slug }}&inicio={{ painel.periodo.inicio }}&fim={{ painel.periodo.fim }}{% if painel.plataforma_filtro %}&plataforma={{ painel.plataforma_filtro }}{% endif %}{% if cc.eh_dona and painel.visao_midia and painel.visao_midia != 'produto' %}&visao_midia={{ painel.visao_midia }}{% endif %}">{{ tr('Exportar JSON ↗') }}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ erro | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% if painel.marca %}
+  <section class="card card-compact">
+    <form method="get" action="/trafego" aria-label="{{ tr('Filtro de tráfego') }}">
+      {% if cc.eh_dona and painel.visao_midia and painel.visao_midia != 'produto' %}
+        <input type="hidden" name="visao_midia" value="{{ painel.visao_midia }}">
+      {% endif %}
+      <div class="filter-bar filter-bar-5">
+        <div class="field">
+          <label for="trf-marca">{{ tr('Marca') }}</label>
+          <select id="trf-marca" name="marca">
+            {% for m in painel.marcas %}
+              <option value="{{ m.slug }}" {% if m.slug == painel.marca.slug %}selected{% endif %}>{{ m.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="trf-plataforma">{{ tr('Plataforma paga') }}</label>
+          <select id="trf-plataforma" name="plataforma">
+            <option value="">{{ tr('Todas as plataformas') }}</option>
+            {% for p_slug, p_nome in painel.plataformas_catalogo.items() %}
+              <option value="{{ p_slug }}" {% if painel.plataforma_filtro == p_slug %}selected{% endif %}>{{ p_nome | traduzir }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="trf-inicio">{{ tr('Início') }}</label>
+          <input id="trf-inicio" name="inicio" type="date" value="{{ painel.periodo.inicio }}" required>
+        </div>
+        <div class="field">
+          <label for="trf-fim">{{ tr('Fim') }}</label>
+          <input id="trf-fim" name="fim" type="date" value="{{ painel.periodo.fim }}" required>
+        </div>
+        <div>
+          <button type="submit" class="btn-primary btn-block">{{ tr('Aplicar período') }}</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  {% set meta_vinculado = painel.conectores | selectattr('provedor', 'equalto', 'meta_ads') | list %}
+  {% if cc.eh_dona and meta_vinculado and not cc.campanhas_total_count and (not painel.plataforma_filtro or painel.plataforma_filtro == 'meta_ads') %}
+  <section id="conta-central-meta" class="card card-compact" aria-label="{{ tr('Conta central Meta Ads') }}">
+    <h2>{{ tr('Conta central Meta Ads') }}</h2>
+    <p>{{ tr('Nenhuma campanha com veiculação neste período. Quando uma campanha aparecer, escolha aqui o produto que ela anuncia.') }}</p>
+    <a href="#conectores-trafego">{{ tr('Ver conexão e último recibo') }}</a>
+  </section>
+  {% endif %}
+  {% if not painel.tem_dados %}
+  <section class="section-sm" aria-label="{{ tr('Como começar no módulo de tráfego') }}">
+    <div class="onboarding-grid">
+      <article class="step-card step-card-active">
+        <div class="step-card-top">
+          <div class="row">
+            <span class="step-num">1</span>
+            <span class="step-eyebrow">{{ tr('Rastreamento') }}</span>
+          </div>
+        </div>
+        <div class="step-card-body">
+          <h3>{{ tr('Padronizar links UTM') }}</h3>
+          <p>{{ tr('Links curtos padronizados por origem, mídia e campanha.') }}</p>
+        </div>
+        <a class="step-cta" href="#utms">{{ tr('Criar primeiro link UTM →') }}</a>
+      </article>
+
+      <article class="step-card">
+        <div class="step-card-top">
+          <div class="row">
+            <span class="step-num">2</span>
+            <span class="step-eyebrow">{{ tr('Mídia paga') }}</span>
+          </div>
+        </div>
+        <div class="step-card-body">
+          <h3>{{ tr('Importar Meta ou Google Ads') }}</h3>
+          <p>{% if meta_vinculado %}{{ tr('A conta Meta Ads já está conectada.') }}{% else %}{{ tr('Conecte a conta de anúncios ou importe um CSV/JSON.') }}{% endif %}</p>
+        </div>
+        <a class="step-cta" href="#importacoes">{{ tr('Importar mídia paga →') }}</a>
+      </article>
+
+      <article class="step-card">
+        <div class="step-card-top">
+          <div class="row">
+            <span class="step-num">3</span>
+            <span class="step-eyebrow">{{ tr('Pós-clique') }}</span>
+          </div>
+        </div>
+        <div class="step-card-body">
+          <h3>{{ tr('Cruzar sessões da página') }}</h3>
+          <p>{{ tr('Sessões e conversões por canal na página de destino.') }}</p>
+        </div>
+        <a class="step-cta" href="#importacoes">{{ tr('Importar tráfego web →') }}</a>
+      </article>
+    </div>
+  </section>
+  {% else %}
+
+  <section class="section-sm" aria-label="{{ tr('Indicadores principais de tráfego') }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Investimento pago') }}</span>
+        <span class="metric-strip-value tnum">{{ km.investimento_reais | fmt_moeda_brl }}</span>
+        {% if km.delta_investimento_pct is not none %}
+          <span class="metric-strip-foot tnum">{{ tr('{delta_investimento_pct} vs janela anterior', delta_investimento_pct=km.delta_investimento_pct | fmt_delta_sinal) }}</span>
+        {% else %}
+          <span class="metric-strip-foot">{{ plural(km.cliques or 0, 'clique pago', 'cliques pagos') }}</span>
+        {% endif %}
+      </div>
+
+      <div class="metric-strip-item{% if km.conversoes and km.conversoes > 0 %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Conversões em mídia') }}</span>
+        <span class="metric-strip-value tnum">{{ km.conversoes | fmt_num_limpo }}</span>
+        <span class="metric-strip-foot tnum">
+          CPA {{ km.cpa_reais | fmt_moeda_brl }}{% if km.roas is not none %} · ROAS {{ km.roas }}x{% endif %}
+        </span>
+      </div>
+
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('CTR e pós-clique') }}</span>
+        <span class="metric-strip-value tnum">{{ km.ctr_pct | fmt_pct }}</span>
+        <span class="metric-strip-foot tnum">{{ tr('CVR {cvr_pct}', cvr_pct=km.cvr_pct | fmt_pct) }} · CPC {{ km.cpc_reais | fmt_moeda_brl }}</span>
+      </div>
+
+      <div class="metric-strip-item{% if wb.sessoes and wb.sessoes > 0 %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Sessões no site') }}</span>
+        <span class="metric-strip-value tnum">{{ wb.sessoes or 0 }}</span>
+        <span class="metric-strip-foot tnum">
+          {% if wb.delta_sessoes_pct is not none %}{{ wb.delta_sessoes_pct | fmt_delta_sinal }} · {% endif %}{{ tr('{conversoes} conv. web', conversoes=wb.conversoes | fmt_num_limpo) }}
+        </span>
+      </div>
+    </div>
+  </section>
+
+  {% set pac = painel.get('pacing_orcamento') or {} %}
+  {% set mer_b = painel.get('mer_blended') or {} %}
+  {% set ci = painel.get('criativos_inteligencia') or {} %}
+
+  <section class="section-sm">
+    <div class="grid-2">
+      <article class="card card-compact stack-sm">
+        <div class="row-between">
+          <strong>{{ tr('Ritmo de orçamento ({mes_ref})', mes_ref=pac.mes_ref) }}</strong>
+          {% if pac.configurado %}
+            <span class="badge {% if pac.status == 'no_ritmo' %}badge-ok{% elif pac.status == 'estouro' %}badge-danger{% else %}badge-warn{% endif %}">
+              {{ pac.status_rotulo | traduzir }} ({{ pac.desvio_pct | fmt_delta_sinal }})
+            </span>
+          {% else %}
+            <span class="badge">{{ tr('Sem teto mensal') }}</span>
+          {% endif %}
+        </div>
+        {% if pac.configurado %}
+          <div class="tnum small">
+            {{ tr_html('<strong>{gasto_acumulado_reais}</strong> de {orcamento_reais}', gasto_acumulado_reais=pac.gasto_acumulado_reais | fmt_moeda_brl, orcamento_reais=pac.orcamento_reais | fmt_moeda_brl) }}
+            · {{ tr('Projeção 30d:') }} <strong>{{ pac.projecao_mes_reais | fmt_moeda_brl }}</strong>
+          </div>
+          <svg class="pacing-svg" viewBox="0 0 400 18" role="img" aria-label="{{ tr('Barra de ritmo mensal de orçamento') }}">
+            <rect x="0" y="4" width="400" height="10" rx="5" class="pacing-track"/>
+            <rect x="0" y="4" width="{{ pac.barra_usado_w }}" height="10" rx="5" class="pacing-fill-{{ pac.status }}"/>
+            <line x1="{{ pac.marcador_ideal_x }}" y1="0" x2="{{ pac.marcador_ideal_x }}" y2="18" class="pacing-marker"/>
+          </svg>
+        {% endif %}
+        {% if sessao.pode_editar %}
+        <details class="subtle-details">
+          <summary>{% if pac.configurado %}{{ tr('Ajustar meta') }}{% else %}{{ tr('Definir orçamento') }}{% endif %}</summary>
+          <div class="subtle-details-body stack-xs">
+            <form method="post" action="/trafego/orcamento" class="inline-period-form">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+              <input type="hidden" name="mes_ref" value="{{ pac.mes_ref }}">
+              <input type="number" step="0.01" min="0" name="orcamento_reais" required placeholder="{{ tr('Orçamento R$') }}"
+                     value="{{ pac.orcamento_reais if pac.configurado else '' }}">
+              <input type="number" step="0.01" min="0" name="teto_cpa_reais" placeholder="{{ tr('Teto CPA R$') }}"
+                     value="{{ pac.teto_cpa_reais if pac.teto_cpa_reais else '' }}">
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar meta') }}</button>
+            </form>
+          </div>
+        </details>
+        {% endif %}
+      </article>
+
+      <article class="card card-compact stack-sm">
+        <div class="row-between">
+          <strong>{{ tr('Retorno da mídia e posts em destaque') }}</strong>
+          {% if mer_b.mer is not none %}
+            <span class="badge badge-ok tnum">{{ tr('Retorno {mer}x', mer=mer_b.mer) }}</span>
+          {% endif %}
+        </div>
+        <div class="tnum small">
+          {{ tr('Receita informada pela mídia:') }} <strong>{{ mer_b.receita_caixa_reais | fmt_moeda_brl }}</strong>
+        </div>
+        {% if mer_b.winners_organicos %}
+          <div class="chip-row">
+            {% for w in mer_b.winners_organicos %}
+              <span class="badge badge-info tnum">
+                {{ w.codigo_peca }} ({{ w.multiplicador }}x)
+              </span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+
+
+  {% if ci.tem_criativos %}
+  <section class="section">
+    <div class="section-head">
+      <h2>{{ tr('Anatomia de Criativos') }}</h2>
+      <span class="badge tnum">{{ tr('{n} ativos consolidados', n=ci.itens|length) }}</span>
+    </div>
+    <div class="grid-2">
+      <div class="card card-compact">
+        <svg class="quadrant-svg" viewBox="0 0 520 200" role="img" aria-label="{{ tr('Quadrante Hook Rate versus Retorno') }}">
+          <rect x="48" y="28" width="222" height="72" class="quad-tl"/>
+          <rect x="270" y="28" width="222" height="72" class="quad-tr"/>
+          <rect x="48" y="100" width="222" height="72" class="quad-bl"/>
+          <rect x="270" y="100" width="222" height="72" class="quad-br"/>
+          <text x="56" y="44" class="quad-lbl">{{ tr('Trocar 3s iniciais') }}</text>
+          <text x="392" y="44" class="quad-lbl">{{ tr('Escalar campeão') }}</text>
+          <text x="56" y="164" class="quad-lbl">{{ tr('Pausar / renovar') }}</text>
+          <text x="372" y="164" class="quad-lbl">{{ tr('Ajustar página / oferta') }}</text>
+          {% for c in ci.itens %}
+            <circle cx="{{ c.x_svg }}" cy="{{ c.y_svg }}" r="{{ c.r_svg }}" class="quad-dot quad-dot-{{ c.acao_codigo }}">
+              <title>{{ c.nome }} · {{ c.acao_rotulo | traduzir }}</title>
+            </circle>
+          {% endfor %}
+        </svg>
+      </div>
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Criativo') }}</th>
+              <th>{{ tr('Hook 3s') }}</th>
+              <th>{{ tr('Hold 15s') }}</th>
+              <th>{{ tr('ROAS / CPA') }}</th>
+              <th>{{ tr('Decisão') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in ci.itens[:8] %}
+              <tr>
+                <td>
+                  <strong>{{ c.nome }}</strong>
+                  {% if c.conjuntos_count > 1 %}<span class="badge tnum">{{ tr('{conjuntos_count} conj.', conjuntos_count=c.conjuntos_count) }}</span>{% endif %}
+                </td>
+                <td class="tnum">{{ c.hook_rate_pct | fmt_pct if c.hook_rate_pct is not none else (c.ctr_pct | fmt_pct ~ ' CTR') }}</td>
+                <td class="tnum">{{ c.hold_rate_pct | fmt_pct if c.hold_rate_pct is not none else '—' }}</td>
+                <td class="tnum">
+                  {% if c.roas is not none %}{{ c.roas }}x{% elif c.cpa_reais is not none %}{{ c.cpa_reais | fmt_moeda_brl }}{% else %}—{% endif %}
+                </td>
+                <td>
+                  <span class="badge {% if c.acao_codigo == 'escalar' %}badge-ok{% elif c.acao_codigo == 'fadiga' %}badge-danger{% else %}badge-warn{% endif %}">
+                    {{ c.acao_rotulo | traduzir }}
+                  </span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section id="diagnosticos" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('O que exige decisão agora') }}</h2>
+      </div>
+    </div>
+
+    {% if not painel.diagnosticos and not painel.candidatos_escala %}
+      <div class="empty-ok-line">
+        <span class="empty-ok-dot" aria-hidden="true"></span>
+        <span>{{ tr('Nenhum alerta crítico de desperdício ou fadiga criativa nesta janela.') }}</span>
+      </div>
+    {% else %}
+      <div class="order-list">
+        {% for d in painel.diagnosticos %}
+        <article class="order-card {% if d.severidade == 'alta' %}order-danger{% else %}order-warn{% endif %} stack-xs">
+          <div class="row-between row-top">
+            <h3>{{ d.titulo | traduzir }}</h3>
+            <span class="badge {% if d.severidade == 'alta' %}badge-danger{% else %}badge-warn{% endif %}">
+              {{ tr('Prioridade alta') if d.severidade == 'alta' else tr('Atenção') }}
+            </span>
+          </div>
+          <p class="meta"><strong>{{ tr('Por quê:') }}</strong> {{ d.por_que | traduzir }}</p>
+          <p class="meta">{{ d.acao | traduzir }}</p>
+        </article>
+        {% endfor %}
+
+        {% for esc in painel.candidatos_escala %}
+        <article class="order-card order-ok stack-xs">
+          <div class="row-between row-top">
+            <h3>{{ tr('Pronta para escala controlada') }} · {{ esc.campanha_nome }}</h3>
+            <span class="badge badge-ok">{{ esc.plataforma_nome | traduzir }}</span>
+          </div>
+          <p class="meta tnum">
+            <strong>{{ tr('Por quê:') }}</strong> {{ tr('{conversoes} conversões com CPA de {cpa_reais}', conversoes=esc.conversoes | fmt_num_limpo, cpa_reais=esc.cpa_reais | fmt_moeda_brl) }}
+            {% if esc.roas is not none %} {{ tr('(ROAS {roas}x)', roas=esc.roas) }}{% endif %}
+            {% if esc.frequencia_media is not none %}{{ tr(', frequência saudável ({frequencia_media}x)', frequencia_media=esc.frequencia_media) }}{% endif %} {{ tr('e CTR estável ({ctr_pct}).', ctr_pct=esc.ctr_pct | fmt_pct) }}
+          </p>
+          <p class="meta">{{ tr('Avaliar incremento gradual de 15% a 20% mantendo acompanhamento do CPA.') }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  {% if cc.eh_dona and cc.campanhas_total_count > 0 and (not painel.plataforma_filtro or painel.plataforma_filtro == "meta_ads") %}
+  <section id="conta-central-meta" class="section" aria-label="{{ tr('Atribuição de campanhas da conta central Meta Ads') }}">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Conta central Meta Ads por produto') }}</h2>
+      </div>
+      <div class="row">
+        <span class="badge tnum">{{ tr('Conta: {investimento_consolidado_reais}', investimento_consolidado_reais=cc.investimento_consolidado_reais | fmt_moeda_brl) }}</span>
+        {% if cc.campanhas_nao_classificadas_count > 0 %}
+          <span class="badge badge-warn tnum">{{ plural(cc.campanhas_nao_classificadas_count, 'campanha sem produto', 'campanhas sem produto') }}</span>
+        {% elif cc.campanhas_total_count > 0 %}
+          <span class="badge badge-ok">{{ tr('Todas classificadas') }}</span>
+        {% else %}
+          <span class="badge">{{ tr('Sem veiculação') }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card card-compact stack-sm">
+      <div class="row-between">
+        <div class="row">
+          <a class="btn btn-sm {% if painel.visao_midia == 'produto' %}btn-ink{% else %}btn-secondary{% endif %}"
+             href="/trafego?marca={{ painel.marca.slug }}&inicio={{ painel.periodo.inicio }}&fim={{ painel.periodo.fim }}{% if painel.plataforma_filtro %}&plataforma={{ painel.plataforma_filtro }}{% endif %}&visao_midia=produto#conta-central-meta">
+            {{ tr('Visão da marca ({nome})', nome=painel.marca.nome) }}
+          </a>
+          <a class="btn btn-sm {% if painel.visao_midia == 'consolidado' %}btn-ink{% else %}btn-secondary{% endif %}"
+             href="/trafego?marca={{ painel.marca.slug }}&inicio={{ painel.periodo.inicio }}&fim={{ painel.periodo.fim }}{% if painel.plataforma_filtro %}&plataforma={{ painel.plataforma_filtro }}{% endif %}&visao_midia=consolidado#conta-central-meta">
+            {{ tr('Consolidado da conta') }}
+          </a>
+          <a class="btn btn-sm {% if painel.visao_midia == 'nao_classificadas' %}btn-ink{% else %}btn-secondary{% endif %}"
+             href="/trafego?marca={{ painel.marca.slug }}&inicio={{ painel.periodo.inicio }}&fim={{ painel.periodo.fim }}{% if painel.plataforma_filtro %}&plataforma={{ painel.plataforma_filtro }}{% endif %}&visao_midia=nao_classificadas#conta-central-meta">
+            {{ tr('Não classificadas ({campanhas_nao_classificadas_count})', campanhas_nao_classificadas_count=cc.campanhas_nao_classificadas_count) }}
+          </a>
+        </div>
+        <span class="small">{{ tr('A importação permanece única nesta conta e nunca soma duas vezes entre produtos.') }}</span>
+      </div>
+
+      {% if painel.visao_midia == 'produto' and cc.tem_repassadas %}
+      <p class="small tnum">
+        {{ tr('Gasto atribuído a outros produtos: {investimento_repassado_reais}. O total da conta já inclui esse valor.', investimento_repassado_reais=cc.investimento_repassado_reais | fmt_moeda_brl) }}
+      </p>
+      {% endif %}
+
+      {% if cc.por_produto %}
+      <div class="table-card table-compact">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Produto') }}</th>
+              <th class="th-num">{{ tr('Campanhas') }}</th>
+              <th class="th-num">{{ tr('Investimento') }}</th>
+              <th class="th-num">{{ tr('Cliques') }}</th>
+              <th class="th-num">{{ tr('Conversões') }}</th>
+              <th class="th-num">CPA</th>
+              <th class="th-num">ROAS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in cc.por_produto %}
+            <tr>
+              <td>
+                {% if p.autorizado_ver_marca and p.destino_slug %}
+                  <a href="/trafego?marca={{ p.destino_slug }}&inicio={{ painel.periodo.inicio }}&fim={{ painel.periodo.fim }}"><strong>{{ p.destino_nome | traduzir }}</strong></a>
+                {% elif p.tipo == 'sem_produto' %}
+                  <span class="badge badge-warn">{{ p.destino_nome | traduzir }}</span>
+                {% else %}
+                  <span class="small">{{ p.destino_nome | traduzir }}</span>
+                {% endif %}
+              </td>
+              <td class="td-num tnum">{{ p.campanhas_count }}</td>
+              <td class="td-num tnum"><strong>{{ p.investimento_reais | fmt_moeda_brl }}</strong></td>
+              <td class="td-num tnum">{{ p.cliques }}</td>
+              <td class="td-num tnum">{{ p.conversoes | fmt_num_limpo }}</td>
+              <td class="td-num tnum">{{ p.cpa_reais | fmt_moeda_brl }}</td>
+              <td class="td-num tnum">{% if p.roas is not none %}{{ p.roas }}x{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if cc.campanhas_atribuicao %}
+      <div class="table-card table-compact">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Campanha Meta Ads') }}</th>
+              <th>{{ tr('Conta / ID') }}</th>
+              <th class="th-num">{{ tr('Investimento') }}</th>
+              <th class="th-num">{{ tr('Conversões') }}</th>
+              <th>{{ tr('Produto atribuído') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ca in cc.campanhas_atribuicao %}
+            {% if painel.visao_midia != 'nao_classificadas' or not ca.classificada %}
+            <tr>
+              <td><strong>{{ ca.campanha_nome }}</strong></td>
+              <td class="small tnum">{% if ca.identificavel %}<code>{{ ca.conta_id }}</code> · <code>{{ ca.campanha_id }}</code>{% else %}{{ tr('ID da Meta indisponível') }}{% endif %}</td>
+              <td class="td-num tnum">{{ ca.investimento_reais | fmt_moeda_brl }}</td>
+              <td class="td-num tnum">{{ ca.conversoes | fmt_num_limpo }}</td>
+              <td>
+                {% if ca.pode_classificar %}
+                <form method="post" action="/trafego/campanhas/atribuir" class="inline-period-form">
+                  <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                  <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+                  <input type="hidden" name="plataforma" value="meta_ads">
+                  <input type="hidden" name="conta_id" value="{{ ca.conta_id }}">
+                  <input type="hidden" name="campanha_id" value="{{ ca.campanha_id }}">
+                  <input type="hidden" name="inicio" value="{{ painel.periodo.inicio }}">
+                  <input type="hidden" name="fim" value="{{ painel.periodo.fim }}">
+                  <input type="hidden" name="visao_midia" value="{{ painel.visao_midia }}">
+                  {% if painel.plataforma_filtro %}
+                    <input type="hidden" name="plataforma_filtro" value="{{ painel.plataforma_filtro }}">
+                  {% endif %}
+                  <select name="marca_destino" aria-label="{{ tr('Produto atribuído para {campanha_nome}', campanha_nome=ca.campanha_nome) }}">
+                    <option value="" {% if not ca.classificada %}selected{% endif %}>{{ tr('Sem produto') }}</option>
+                    {% for dm in cc.destinos_autorizados %}
+                      <option value="{{ dm.slug }}" {% if ca.destino_slug == dm.slug %}selected{% endif %}>{{ dm.nome }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar') }}</button>
+                </form>
+                {% else %}
+                  <span class="badge {% if not ca.classificada %}badge-warn{% elif ca.destino_fora_escopo %}badge{% else %}badge-info{% endif %}">{{ ca.destino_nome | traduzir }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if painel.tem_midia %}
+  <section id="midia-paga" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Mídia paga por plataforma e campanha') }}</h2>
+      </div>
+    </div>
+
+    <p class="small">{{ tr('Cada plataforma mantém seu critério nativo de atribuição.') }}</p>
+
+    {% if svg_midia and svg_midia.tem_dados %}
+    <article class="store-chart-card mt-md">
+      <div class="store-chart-head">
+        <div class="stack-xs">
+          <strong>{{ tr('Investimento diário em mídia paga (R$)') }}</strong>
+          <span class="small tnum">{{ painel.periodo.inicio | fmt_data_br }} {{ tr('a') }} {{ painel.periodo.fim | fmt_data_br }}</span>
+        </div>
+        <span class="store-big-num tnum">{{ km.investimento_reais | fmt_moeda_brl }}</span>
+      </div>
+      <div class="svg-chart-wrap">
+        <svg class="bar-chart-svg" viewBox="0 0 {{ svg_midia.width }} {{ svg_midia.height }}" role="img" aria-label="{{ tr('Evolução diária do investimento pago em reais') }}">
+          {% for tk in svg_midia.y_ticks %}
+            <line x1="{{ svg_midia.pad_left }}" y1="{{ tk.y }}" x2="{{ svg_midia.x_end }}" y2="{{ tk.y }}" class="chart-grid-line"/>
+            <text x="{{ svg_midia.pad_left - 8 }}" y="{{ tk.y + 4 }}" text-anchor="end" class="chart-axis-text">{{ tk.valor }}</text>
+          {% endfor %}
+          {% for b in svg_midia.barras %}
+            {% if b.kind == 'bar' %}
+              <g class="chart-bar-g">
+                <title>{{ b.tooltip }}</title>
+                <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="3" fill="{{ svg_midia.cor_barra }}"/>
+                <text x="{{ b.cx }}" y="{{ b.valor_y }}" text-anchor="middle" class="chart-val-text chart-val-ink">{{ b.valor }}</text>
+              </g>
+            {% else %}
+              <g class="chart-bar-g">
+                <title>{{ b.tooltip }}</title>
+                <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1" fill="#CBD5E1"/>
+              </g>
+            {% endif %}
+            {% if b.label_x %}
+              <text x="{{ b.cx }}" y="{{ svg_midia.y_base + 18 }}" text-anchor="middle" class="chart-axis-text">{{ b.label_x }}</text>
+            {% endif %}
+          {% endfor %}
+        </svg>
+      </div>
+    </article>
+    {% endif %}
+
+    {% if painel.por_plataforma %}
+    <div class="table-card mt-md">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Plataforma (isolada)') }}</th>
+            <th class="th-num">{{ tr('Investimento') }}</th>
+            <th class="th-num">{{ tr('Cliques') }}</th>
+            <th class="th-num">CTR</th>
+            <th class="th-num">{{ tr('Conversões') }}</th>
+            <th class="th-num">CPA</th>
+            <th class="th-num">ROAS</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pl in painel.por_plataforma %}
+          <tr>
+            <td><strong>{{ pl.plataforma_nome | traduzir }}</strong></td>
+            <td class="td-num tnum">{{ pl.investimento_reais | fmt_moeda_brl }}</td>
+            <td class="td-num tnum">{{ pl.cliques }}</td>
+            <td class="td-num tnum">{{ pl.ctr_pct | fmt_pct }}</td>
+            <td class="td-num tnum">{{ pl.conversoes | fmt_num_limpo }}</td>
+            <td class="td-num tnum">{{ pl.cpa_reais | fmt_moeda_brl }}</td>
+            <td class="td-num tnum">{% if pl.roas is not none %}{{ pl.roas }}x{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if painel.campanhas %}
+    <div class="table-card mt-md">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Campanha') }}</th>
+            <th>{{ tr('Rede') }}</th>
+            <th class="th-num">{{ tr('Investimento') }}</th>
+            <th class="th-num">CTR</th>
+            <th class="th-num">{{ tr('Freq.') }}</th>
+            <th class="th-num">{{ tr('Conversões') }}</th>
+            <th class="th-num">CPA</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in painel.campanhas %}
+          <tr>
+            <td><strong>{{ c.campanha_nome }}</strong></td>
+            <td><span class="badge badge-info">{{ c.plataforma_nome | traduzir }}</span></td>
+            <td class="td-num tnum">{{ c.investimento_reais | fmt_moeda_brl }}</td>
+            <td class="td-num tnum">
+              {{ c.ctr_pct | fmt_pct }}
+              {% if c.delta_ctr_pct is not none %}
+                <span class="small {% if c.delta_ctr_pct < -10 %}text-danger{% elif c.delta_ctr_pct > 5 %}text-ok{% endif %}">({{ c.delta_ctr_pct | fmt_delta_sinal }})</span>
+              {% endif %}
+            </td>
+            <td class="td-num tnum">{% if c.frequencia_media is not none %}{{ c.frequencia_media }}x{% else %}—{% endif %}</td>
+            <td class="td-num tnum">{{ c.conversoes | fmt_num_limpo }}</td>
+            <td class="td-num tnum">{{ c.cpa_reais | fmt_moeda_brl }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if painel.termos_desperdicio %}
+    <div class="stack-xs mt-md">
+      <h3>{{ tr('Termos de pesquisa com gasto e zero conversões (candidatos a negativação)') }}</h3>
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Termo buscado') }}</th>
+              <th>{{ tr('Campanha') }}</th>
+              <th class="th-num">{{ tr('Cliques') }}</th>
+              <th class="th-num">{{ tr('Impressões') }}</th>
+              <th class="th-num">{{ tr('Gasto sem retorno') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in painel.termos_desperdicio %}
+            <tr>
+              <td><code>{{ t.termo }}</code></td>
+              <td>{{ t.campanha_nome }}</td>
+              <td class="td-num tnum">{{ t.cliques }}</td>
+              <td class="td-num tnum">{{ t.impressoes }}</td>
+              <td class="td-num tnum text-danger"><strong>{{ t.investimento_reais | fmt_moeda_brl }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if painel.tem_web %}
+  <section id="aquisicao-web" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Aquisição no site por canal e campanha UTM') }}</h2>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="stack-xs">
+        <h3>{{ tr('Canais de entrada') }}</h3>
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Canal') }}</th>
+                <th class="th-num">{{ tr('Sessões') }}</th>
+                <th class="th-num">{{ tr('Part.') }}</th>
+                <th class="th-num">{{ tr('Conv.') }}</th>
+                <th class="th-num">{{ tr('CVR') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ch in wb.canais %}
+              <tr>
+                <td><strong>{{ ch.canal_nome | traduzir }}</strong></td>
+                <td class="td-num tnum">{{ ch.sessoes }}</td>
+                <td class="td-num tnum">{{ ch.participacao_pct | fmt_pct }}</td>
+                <td class="td-num tnum">{{ ch.conversoes | fmt_num_limpo }}</td>
+                <td class="td-num tnum">{{ ch.cvr_pct | fmt_pct }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stack-xs">
+        <h3>{{ tr('Páginas de entrada mais visitadas') }}</h3>
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Página') }}</th>
+                <th class="th-num">{{ tr('Sessões') }}</th>
+                <th class="th-num">{{ tr('Conv.') }}</th>
+                <th class="th-num">{{ tr('CVR') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pg in wb.paginas_destino %}
+              <tr>
+                <td><code>{{ pg.pagina_destino }}</code></td>
+                <td class="td-num tnum">{{ pg.sessoes }}</td>
+                <td class="td-num tnum">{{ pg.conversoes | fmt_num_limpo }}</td>
+                <td class="td-num tnum">{{ pg.cvr_pct | fmt_pct }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    {% if wb.campanhas_utm %}
+    <div class="stack-xs mt-md">
+      <h3>{{ tr('Desempenho por campanha UTM rastreada') }}</h3>
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('utm_campaign') }}</th>
+              <th>{{ tr('Origem / Mídia') }}</th>
+              <th class="th-num">{{ tr('Sessões') }}</th>
+              <th class="th-num">{{ tr('Conversões') }}</th>
+              <th class="th-num">{{ tr('Taxa (CVR)') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in wb.campanhas_utm %}
+            <tr>
+              <td><code>{{ u.utm_campaign }}</code></td>
+              <td>{{ u.utm_source }} / {{ u.utm_medium }}</td>
+              <td class="td-num tnum">{{ u.sessoes }}</td>
+              <td class="td-num tnum">{{ u.conversoes | fmt_num_limpo }}</td>
+              <td class="td-num tnum">{{ u.cvr_pct | fmt_pct }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% endif %}
+
+  <section id="utms" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Links curtos e UTMs') }}</h2>
+      </div>
+    </div>
+
+    {% if sessao.pode_importar %}
+    <details class="card card-compact panel-toggle" {% if not painel.links_utm %}open{% endif %}>
+      <summary>{{ tr('Gerar novo link rastreável (UTM)') }}</summary>
+      <div class="subtle-details-body mt-md">
+        <form method="post" action="/trafego/utm/criar" class="stack-md">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="utm-nome">{{ tr('Identificação interna') }}</label>
+              <input id="utm-nome" name="nome" type="text" placeholder="{{ tr('Ex.: Bio Instagram') }} · {{ tr('Teste grátis') }}" required>
+            </div>
+            <div class="field">
+              <label for="utm-destino">{{ tr('URL de destino') }}</label>
+              <input id="utm-destino" name="url_destino" type="url" placeholder="https://..." required>
+            </div>
+          </div>
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="utm-source">{{ tr('utm_source (origem)') }}</label>
+              <input id="utm-source" name="utm_source" type="text" placeholder="{{ tr('instagram, google, meta') }}" required>
+            </div>
+            <div class="field">
+              <label for="utm-medium">{{ tr('utm_medium (mídia)') }}</label>
+              <input id="utm-medium" name="utm_medium" type="text" placeholder="{{ tr('reels, stories, cpc, bio') }}" required>
+            </div>
+            <div class="field">
+              <label for="utm-campaign">{{ tr('utm_campaign (campanha)') }}</label>
+              <input id="utm-campaign" name="utm_campaign" type="text" placeholder="{{ tr('lancamento-nov') }}" required>
+            </div>
+          </div>
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="utm-content">{{ tr('utm_content (variação opcional)') }}</label>
+              <input id="utm-content" name="utm_content" type="text" placeholder="{{ tr('video-a, botao-topo') }}">
+            </div>
+            <div class="field">
+              <label for="utm-term">{{ tr('utm_term (termo opcional)') }}</label>
+              <input id="utm-term" name="utm_term" type="text" placeholder="{{ tr('palavra-chave') }}">
+            </div>
+            <div class="field">
+              <label for="utm-lote">{{ tr('Post (opcional)') }}</label>
+              <select id="utm-lote" name="lote_id">
+                <option value="">{{ tr('Nenhum') }}</option>
+                {% for lt in painel.lotes_opcoes %}
+                  <option value="{{ lt.id }}">{{ lt.nome }} ({{ lt.codigo }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit" class="btn-ink">{{ tr('Salvar link UTM padronizado') }}</button>
+          </div>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if painel.links_utm %}
+    <div class="order-list mt-md">
+      {% for lk in painel.links_utm %}
+      <article class="order-card order-info stack-sm">
+        <div class="row-between row-top">
+          <div class="stack-xs">
+            <div class="row">
+              <strong>{{ lk.nome }}</strong>
+              <code class="code-tag">{{ lk.codigo }}</code>
+              <span class="badge {% if lk.cliques_humanos > 0 %}badge-ok{% endif %} tnum">{{ plural(lk.cliques_humanos, 'clique', 'cliques') }}</span>
+              {% if lk.lote_nome %}
+                <span class="badge badge-info">{{ lk.lote_nome }}</span>
+              {% endif %}
+            </div>
+            <span class="small">
+              <code>{{ lk.utm_source }}</code> / <code>{{ lk.utm_medium }}</code> / <code>{{ lk.utm_campaign }}</code>
+              {% if lk.utm_content %} · <code>{{ lk.utm_content }}</code>{% endif %}
+            </span>
+          </div>
+          {% if sessao.pode_importar %}
+          <form method="post" action="/trafego/utm/{{ lk.id }}/remover">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <button type="submit" class="btn-secondary btn-sm">{{ tr('Remover') }}</button>
+          </form>
+          {% endif %}
+        </div>
+        <div class="stack-xs">
+          <div class="uri-input" title="{{ tr('Link curto rastreável') }}">{{ public_url }}{{ lk.caminho_curto }}</div>
+          <div class="small">{{ tr('Destino:') }} <code>{{ lk.url_final }}</code></div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="empty-ok-line mt-md">
+        <span>{{ tr('Nenhum link UTM cadastrado ainda para {nome}.', nome=painel.marca.nome) }}</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section id="conectores-trafego" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Conectores de anúncios e web') }}</h2>
+      </div>
+    </div>
+
+    {% if painel.conectores %}
+    <div class="order-list">
+      {% for cn in painel.conectores %}
+      <article class="order-card {% if cn.status_ultimo_sync == 'ok' %}order-ok{% elif cn.status_ultimo_sync == 'erro' %}order-danger{% else %}order-info{% endif %} stack-sm">
+        <div class="row-between row-top">
+          <div class="stack-xs">
+            <div class="row">
+              <strong>{{ cn.nome }}</strong>
+              <span class="badge badge-info">{{ cn.provedor_nome | traduzir }}</span>
+              <span class="badge {% if cn.status_ultimo_sync == 'ok' %}badge-ok{% elif cn.status_ultimo_sync == 'erro' %}badge-danger{% else %}badge-warn{% endif %}">
+                {% if cn.status_ultimo_sync == 'ok' %}{{ tr('Sincronizado') }}{% elif cn.status_ultimo_sync == 'erro' %}{{ tr('Falha') }}{% else %}{{ tr('Pronto para sincronizar') }}{% endif %}
+              </span>
+            </div>
+            <span class="small tnum">
+              {{ tr('Conta/Propriedade:') }} <code>{{ cn.identificador_externo }}</code>
+              {% if cn.ultimo_recibo %} · {{ tr('Último recibo:') }} <code>{{ cn.ultimo_recibo }}</code>{% endif %}
+              {% if cn.ultimo_sync_em %} · {{ cn.ultimo_sync_em | fmt_datahora }}{% endif %}
+            </span>
+            {% if cn.ultimo_erro %}
+              <p class="small text-danger">{{ cn.ultimo_erro | traduzir }}</p>
+            {% endif %}
+          </div>
+          {% if sessao.pode_decidir %}
+          <div class="row">
+            <form method="post" action="/conectores/{{ cn.id }}/sincronizar">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+              <button type="submit" class="btn-ink btn-sm">{{ tr('Sincronizar agora') }}</button>
+            </form>
+            <form method="post" action="/conectores/{{ cn.id }}/remover">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Remover') }}</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-ok-line">
+      <span>{{ tr('Nenhum conector automático vinculado ainda em {nome}.', nome=painel.marca.nome) }}</span>
+    </div>
+    {% endif %}
+
+    {% if sessao.pode_decidir %}
+    <div class="grid-2 mt-md">
+      <details class="card card-compact panel-toggle">
+        <summary>{{ tr('Conectar Meta Ads, TikTok Ads ou Plausible (Token / API Key)') }}</summary>
+        <div class="subtle-details-body mt-md">
+          <form method="post" action="/conectores/registrar" class="stack-md">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="cn-prov-tok">{{ tr('Plataforma') }}</label>
+                <select id="cn-prov-tok" name="provedor" required>
+                  <option value="meta_ads">{{ tr('Meta Ads (Graph API)') }}</option>
+                  <option value="tiktok_ads">{{ tr('TikTok Ads (Business API)') }}</option>
+                  <option value="plausible_web">{{ tr('Plausible Web Analytics') }}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cn-id-tok">{{ tr('ID da conta ou domínio') }}</label>
+                <input id="cn-id-tok" name="identificador_externo" type="text" placeholder="{{ tr('Ex.: act_1234567890 ou exemplo.com.br') }}" required>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="cn-nome-tok">{{ tr('Identificação no painel') }}</label>
+                <input id="cn-nome-tok" name="nome" type="text" placeholder="{{ tr('Ex.: Meta Ads') }} · {{ tr('Principal') }}">
+              </div>
+              <div class="field">
+                <label for="cn-sec-tok">{{ tr('Token de leitura ou API Key') }}</label>
+                <input id="cn-sec-tok" name="segredo_token" type="password" autocomplete="off" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cn-plaus-url">{{ tr('URL base do Plausible (apenas se self-hosted)') }}</label>
+              <input id="cn-plaus-url" name="plausible_base_url" type="url" placeholder="https://plausible.io">
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" name="auto_sync" value="1" checked>
+              <span>{{ tr('Sincronizar automaticamente a cada 24h pelo trabalhador') }}</span>
+            </label>
+            <div>
+              <button type="submit" class="btn-ink">{{ tr('Salvar conector cifrado') }}</button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <details class="card card-compact panel-toggle">
+        <summary>{{ tr('Conectar Google Ads ou Analytics (GA4)') }}</summary>
+        <div class="subtle-details-body mt-md stack-md">
+          <form method="post" action="/conectores/registrar" class="stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <input type="hidden" name="provedor" value="google_ga4">
+            <input type="hidden" name="modo_auth" value="service_account">
+            <strong>{{ tr('Opção A') }} · {{ tr('GA4 por credencial JSON') }}</strong>
+            <div class="field">
+              <label for="cn-ga4-prop">{{ tr('Property ID do GA4') }}</label>
+              <input id="cn-ga4-prop" name="identificador_externo" type="text" placeholder="{{ tr('Ex.: properties/123456789') }}" required>
+            </div>
+            <div class="field">
+              <label for="cn-ga4-sa">{{ tr('Credencial JSON (leitura no GA4)') }}</label>
+              <textarea id="cn-ga4-sa" name="service_account_json" rows="3" required></textarea>
+            </div>
+            <div>
+              <button type="submit" class="btn-ink btn-sm">{{ tr('Vincular GA4') }}</button>
+            </div>
+          </form>
+
+          <details class="subtle-details">
+            <summary>{{ tr('Opção B') }} · {{ tr('Autorizar Google Ads ou GA4 via OAuth 2.0 (PKCE)') }}</summary>
+            <div class="subtle-details-body mt-md stack-md">
+              <p class="small">{{ tr('URI de redirecionamento para o Google Cloud Console:') }}</p>
+              <div class="uri-input">{{ callback_google_oauth }}</div>
+
+              {% if sessao.administrador %}
+              <form method="post" action="/conectores/oauth/google/app" class="stack-sm">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="gg-cid-trf">{{ tr('Google Client ID') }}</label>
+                    <input id="gg-cid-trf" name="client_id" type="text" value="{{ painel.oauth_google_app.client_id if painel.oauth_google_app else '' }}" required>
+                  </div>
+                  <div class="field">
+                    <label for="gg-csec-trf">{{ tr('Google Client Secret') }}</label>
+                    <input id="gg-csec-trf" name="client_secret" type="password" autocomplete="off" required>
+                  </div>
+                </div>
+                <div>
+                  <button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar credenciais do app Google') }}</button>
+                </div>
+              </form>
+              {% elif not painel.oauth_google_app %}
+              <p>{{ tr('O aplicativo do Google vale para todas as marcas. Peça ao administrador para cadastrar.') }}</p>
+              {% endif %}
+
+              {% if painel.oauth_google_app %}
+              <form method="post" action="/conectores/oauth/google/iniciar" class="stack-sm">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="gg-prov-oauth">{{ tr('Serviço Google') }}</label>
+                    <select id="gg-prov-oauth" name="provedor" required>
+                      <option value="google_ads">{{ tr('Google Ads') }}</option>
+                      <option value="google_ga4">{{ tr('Google Analytics 4') }}</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="gg-id-oauth">{{ tr('Customer ID da conta anunciante (Ads) ou Property ID (GA4)') }}</label>
+                    <input id="gg-id-oauth" name="identificador_externo" type="text" placeholder="{{ tr('123-456-7890 ou properties/123456') }}" required>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="gg-mcc">{{ tr('Login Customer ID da MCC (opcional — só se acessar via MCC)') }}</label>
+                  <input id="gg-mcc" name="login_customer_id" type="text" placeholder="{{ tr('999-888-7777 (deixe em branco no acesso direto)') }}">
+                </div>
+                <p class="small">{{ tr('Google Ads API usa o nível de acesso do projeto Google Cloud do cliente OAuth (Test, Explorer, Basic ou Standard), sem developer token (aposentado em 09/09/2026). Não preencha o formulário legado da Central de API (restrito a App Conversion Tracking and Remarketing).') }}</p>
+                <div>
+                  <button type="submit" class="btn-ink btn-sm">{{ tr('Autorizar no Google →') }}</button>
+                </div>
+              </form>
+              {% endif %}
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if sessao.pode_importar %}
+  <section id="importacoes" class="section">
+    <div class="section-head">
+      <div>
+        <h2>{{ tr('Importação auditável de relatórios (CSV ou JSON)') }}</h2>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <details class="card card-compact panel-toggle">
+        <summary>{{ tr('Importar Mídia Paga (Meta, Google, TikTok, LinkedIn)') }}</summary>
+        <div class="subtle-details-body mt-md">
+          <form method="post" action="/trafego/importar" enctype="multipart/form-data" class="stack-md">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <input type="hidden" name="tipo" value="midia_paga">
+            <div class="field">
+              <label for="imp-plat">{{ tr('Plataforma de origem') }}</label>
+              <select id="imp-plat" name="plataforma" required>
+                {% for p_slug, p_nome in painel.plataformas_catalogo.items() %}
+                  <option value="{{ p_slug }}">{{ p_nome | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="imp-arq-midia">{{ tr('Arquivo CSV ou JSON exportado') }}</label>
+              <input id="imp-arq-midia" name="arquivo" type="file" accept=".csv,.json,text/csv,application/json" required>
+            </div>
+            <div>
+              <button type="submit" class="btn-ink">{{ tr('Importar relatório de mídia') }}</button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <details class="card card-compact panel-toggle">
+        <summary>{{ tr('Importar Web Analytics (GA4, Plausible, Umami)') }}</summary>
+        <div class="subtle-details-body mt-md">
+          <form method="post" action="/trafego/importar" enctype="multipart/form-data" class="stack-md">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <input type="hidden" name="tipo" value="web_analytics">
+            <input type="hidden" name="plataforma" value="web_geral">
+            <div class="field">
+              <label for="imp-arq-web">{{ tr('Arquivo CSV ou JSON de sessões') }}</label>
+              <input id="imp-arq-web" name="arquivo" type="file" accept=".csv,.json,text/csv,application/json" required>
+            </div>
+            <div>
+              <button type="submit" class="btn-ink">{{ tr('Importar sessões web') }}</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </div>
+
+    {% if painel.revisoes %}
+    <details class="subtle-details mt-md">
+      <summary>{{ tr('Histórico de recibos importados ({n})', n=plural(painel.revisoes|length, 'versão', 'versões')) }}</summary>
+      <div class="table-card mt-md">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Recibo') }}</th>
+              <th>{{ tr('Tipo / Origem') }}</th>
+              <th>{{ tr('Janela do arquivo') }}</th>
+              <th>{{ tr('Por') }}</th>
+              <th>{{ tr('Importado em') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rv in painel.revisoes %}
+            <tr>
+              <td><code>{{ rv.recibo }}</code></td>
+              <td>{{ painel.plataformas_catalogo.get(rv.plataforma, tr('Web Analytics')) | traduzir }}</td>
+              <td class="tnum">{{ rv.inicio | fmt_data_br }} {{ tr('a') }} {{ rv.fim | fmt_data_br }}</td>
+              <td>{{ rv.importado_por_username }}</td>
+              <td class="tnum">{{ rv.importado_em | fmt_datahora }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

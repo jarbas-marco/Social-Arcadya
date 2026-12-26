@@ -1,0 +1,134 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Agentes') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <header class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Agentes') }}</h1>
+      <p class="page-sub">{{ tr('Um agente de IA monta posts e anúncios e deixa aqui para você decidir. Ele não aprova, não publica e não gasta.') }}</p>
+    </div>
+  </header>
+
+  {% if aviso is defined and aviso %}<div class="callout callout-ok mb-md" role="status">{{ aviso | traduzir }}</div>{% endif %}
+  {% if erro is defined and erro %}<div class="callout callout-danger mb-md" role="alert">{{ erro | traduzir }}</div>{% endif %}
+
+  {% if chave is defined and chave %}
+  <section class="card stack-md mb-md" aria-label="{{ tr('Chave nova') }}">
+    <h2>{% if trocada is defined and trocada %}{{ tr('Chave nova de {nome}', nome=novo.nome) }}{% else %}{{ tr('{nome} já pode propor para {marca}', nome=novo.nome, marca=novo.marca) }}{% endif %}</h2>
+    <div class="callout callout-warn mb-0" role="status">
+      <div class="callout-body"><strong>{{ tr('Copie agora.') }}</strong> {{ tr('A chave aparece só nesta tela.') }}{% if trocada is defined and trocada %} {{ tr('A antiga já parou de valer.') }}{% endif %} {{ tr('Se perder, é só trocar por outra.') }}</div>
+    </div>
+    <div class="stack-xs">
+      <strong class="small">{{ tr('Chave') }}</strong>
+      <pre id="ag-chave" class="srt-pre">{{ chave }}</pre>
+      <span class="field-hint">{{ tr('Ela só deixa propor e acompanhar, e só em {marca}.', marca=novo.marca) }}</span>
+    </div>
+    <details class="subtle-details">
+      <summary>{{ tr('Ligar no Claude Code') }}</summary>
+      <p class="small">{{ tr('Cole no terminal:') }}</p>
+      <pre class="srt-pre"><code>claude mcp add --scope user --transport http social-arcadya {{ base }}/mcp --header "Authorization: Bearer {{ chave }}"</code></pre>
+    </details>
+    <details class="subtle-details">
+      <summary>{{ tr('Ligar no Codex') }}</summary>
+      <p class="small">{{ tr_html('Cole no fim do arquivo <code>~/.codex/config.toml</code>:') }}</p>
+      <pre class="srt-pre"><code>[mcp_servers.social-arcadya]
+url = "{{ base }}/mcp"
+http_headers = { Authorization = "Bearer {{ chave }}" }</code></pre>
+    </details>
+    <details class="subtle-details">
+      <summary>{{ tr('Ligar no OpenClaw') }}</summary>
+      <p class="small">{{ tr('Cole no terminal:') }}</p>
+      <pre class="srt-pre"><code>openclaw mcp set social-arcadya '{"url":"{{ base }}/mcp","transport":"streamable-http","headers":{"Authorization":"Bearer {{ chave }}"}}'</code></pre>
+    </details>
+    <details class="subtle-details">
+      <summary>{{ tr('Ligar em outro programa') }}</summary>
+      <p class="small">{{ tr_html('Endereço MCP: <code>{base}/mcp</code>. Endereço HTTP: <code>{base}/agente/v1/eu</code>. Nos dois, mande o cabeçalho:', base=base) }}</p>
+      <pre class="srt-pre"><code>Authorization: Bearer {{ chave }}</code></pre>
+    </details>
+  </section>
+  {% endif %}
+
+  <section class="section" aria-label="{{ tr('Criar agente') }}">
+    <div class="section-head"><h2>{{ tr('Novo agente') }}</h2></div>
+    <form method="post" action="/agentes/criar" class="card stack-md">
+      <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+      <div class="form-row-2">
+        <div class="field">
+          <label for="ag-nome">{{ tr('Nome do agente') }}</label>
+          <input id="ag-nome" name="nome" type="text" minlength="2" maxlength="40" placeholder="{{ tr('Ex.: Claude da loja') }}" required>
+          <span class="field-hint">{{ tr('Aparece ao lado de tudo o que ele propuser.') }}</span>
+        </div>
+        <div class="field">
+          <label for="ag-marca">{{ tr('Marca') }}</label>
+          <select id="ag-marca" name="marca" required>
+            {% for m in marcas %}<option value="{{ m.slug }}">{{ m.nome }}</option>{% endfor %}
+          </select>
+          <span class="field-hint">{{ tr('Ele só enxerga esta. Para outra marca, crie outro agente.') }}</span>
+        </div>
+      </div>
+      <div><button type="submit" class="btn-ink btn-sm">{{ tr('Criar e mostrar a chave') }}</button></div>
+    </form>
+  </section>
+
+  <section class="section" aria-label="{{ tr('Agentes criados') }}">
+    <div class="section-head"><h2 class="tnum">{{ tr('Seus agentes ({n})', n=lista|length) }}</h2></div>
+    {% if not lista %}
+      <div class="empty-ok-line"><span class="empty-ok-dot" aria-hidden="true"></span><span>{{ tr('Nenhum agente ainda. Crie o primeiro acima.') }}</span></div>
+    {% endif %}
+    <div class="order-list">
+      {% for a in lista %}
+      <article class="order-card {% if a.revogada_em %}order-warn{% else %}order-info{% endif %} stack-sm">
+        <div class="row-between row-top">
+          <div class="stack-xs">
+            <div class="row">
+              <strong>{{ a.nome }}</strong>
+              <span class="small">{{ a.marca_nome }}</span>
+              {% if a.revogada_em %}<span class="badge">{{ tr('Revogado') }}</span>{% endif %}
+            </div>
+            <span class="small tnum">
+              {{ tr('Chave terminada em') }} <code>{{ a.final }}</code> · {{ plural(a.propostas, 'proposta', 'propostas') }} ·
+              {% if a.ultimo_uso_em %}{{ tr('último uso em {ultimo_uso_em}', ultimo_uso_em=a.ultimo_uso_em | fmt_datahora) }}{% else %}{{ tr('nunca usada') }}{% endif %}
+            </span>
+          </div>
+        </div>
+        {% if not a.revogada_em %}
+        <details class="subtle-details">
+          <summary>{{ tr('Trocar a chave ou revogar') }}</summary>
+          <div class="subtle-details-body stack-sm">
+            <p>{{ tr('Trocar: a chave atual para na hora e aparece outra. O agente continua com o que já propôs.') }}</p>
+            <form method="post" action="/agentes/{{ a.id }}/trocar">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Trocar a chave') }}</button>
+            </form>
+            <p>{{ tr('Revogar: {nome} não entra mais. As propostas dele ficam no painel. Não dá para desfazer.', nome=a.nome) }}</p>
+            <form method="post" action="/agentes/{{ a.id }}/revogar">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Revogar {nome}', nome=a.nome) }}</button>
+            </form>
+          </div>
+        </details>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section" aria-label="{{ tr('Regras das marcas') }}">
+    <div class="section-head"><h2>{{ tr('O que os agentes precisam saber') }}</h2></div>
+    <div class="stack-md">
+      {% for m in marcas %}
+      <form method="post" action="/agentes/regras" class="card stack-md">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <input type="hidden" name="marca" value="{{ m.slug }}">
+        <div class="field">
+          <label for="ag-regras-{{ loop.index }}">{{ tr('Regras de {nome}', nome=m.nome) }}</label>
+          <textarea id="ag-regras-{{ loop.index }}" name="texto" rows="6" maxlength="{{ max_regras }}" placeholder="{{ tr('Ex.: falar com o cliente por você, sem gíria. Nunca prometer prazo de entrega. Preço só se eu passar. Fotos sempre do nosso produto.') }}">{{ m.regras }}</textarea>
+          <span class="field-hint">{{ tr('Tom, o que evitar, o que sempre dizer. O agente lê antes de escrever.') }}</span>
+        </div>
+        <div><button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar regras') }}</button></div>
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

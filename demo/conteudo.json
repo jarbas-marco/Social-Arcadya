@@ -1,0 +1,71 @@
+{
+  "marca": {"slug": "demonstracao-broa-sonambula", "nome": "Broa Sonâmbula (demonstração)"},
+  "posts": [
+    {
+      "codigo": "BROA", "titulo": "Broa de fubá", "dia": 0, "hora": "19:00", "formato": "imagem", "midia": ["broa-de-fuba.jpg"],
+      "legenda": "Broa de fubá boa racha em cima. Se saiu lisinha, desconfia.\n\nA nossa leva fubá de moinho, erva-doce e pouco açúcar. Vai bem com café e melhor ainda com manteiga derretendo.\n\nVocê come a casquinha primeiro ou guarda pro final?",
+      "alt": "Broas de fubá douradas num prato azul. Uma está aberta e mostra o miolo amarelo."
+    },
+    {
+      "codigo": "STORY", "titulo": "Saiu a fornada das 6h", "dia": 1, "hora": "06:10", "formato": "story", "midia": ["story-fornada.jpg"],
+      "legenda": "Saiu a fornada das 6h. Broa quentinha no balcão, até acabar.",
+      "alt": "Assadeira de broas com vapor subindo e o texto: Saiu a fornada das 6h. Broa quentinha no balcão, até acabar."
+    },
+    {
+      "codigo": "GUARDAR", "titulo": "Como guardar o pão", "dia": 1, "hora": "12:15", "formato": "carrossel", "midia": ["guardar-1.jpg", "guardar-2.jpg", "guardar-3.jpg", "guardar-4.jpg"],
+      "legenda": "Pão sem conservante precisa de um lugar certo em casa.\n\n1. Vai comer em até 2 dias? Deixa na tábua, com o corte virado pra baixo.\n2. Vai demorar mais? Fatia e congela, com papel entre as fatias.\n3. Na hora de comer, borrifa água e leva ao forno a 180 °C por 8 minutos.\n\nSalva aqui, pra achar quando o pão já estiver na mesa.",
+      "alt": "Quatro quadros sobre como guardar o pão: capa, na bancada por até 2 dias, no freezer por até 30 dias e 8 minutos de forno para acordar a casca."
+    },
+    {
+      "codigo": "CAFE", "titulo": "Café, pão e manteiga", "dia": 2, "hora": "07:30", "formato": "imagem", "midia": ["cafe-e-manteiga.jpg"],
+      "legenda": "Café coado, uma fatia grossa e manteiga em ponto de derreter.\n\nTem dia que o plano da manhã inteira é esse, e tá ótimo.\n\nMe conta: manteiga até a borda ou só no meio?",
+      "alt": "Visto de cima, uma fatia de pão com manteiga derretendo ao lado de uma caneca de café, sobre um pano azul."
+    },
+    {
+      "codigo": "ROSCA", "titulo": "Rosca de canela", "dia": 2, "hora": "17:00", "formato": "imagem", "midia": ["rosca-de-canela.jpg"],
+      "legenda": "Rosca de canela trançada à mão, com açúcar que estala na mordida.\n\nPediu até as 10h, busca no mesmo dia.\n\nServe oito pessoas. Ou quatro, sem julgamento.",
+      "alt": "Rosca trançada e brilhante, com canela e açúcar cristal, numa forma redonda escura.",
+      "ajuste": "A foto ficou linda. Só tira o “busca no mesmo dia”: a rosca é por encomenda, com um dia de antecedência. Arruma isso e me manda de novo."
+    },
+    {
+      "codigo": "MASSA", "titulo": "Da massa à manteiga", "dia": 3, "hora": "19:00", "formato": "reels", "midia": ["da-massa-a-manteiga.mp4"],
+      "legenda": "23h: a massa descansa.\n4h: o forno acorda.\n6h: só falta a manteiga.\n\nEnquanto a cidade dorme, a gente trabalha. O nome da padaria veio daí.",
+      "alt": "Vídeo em três cenas: a massa crua no cesto, o pão no forno a lenha e o pão cortado ao meio."
+    },
+    {
+      "codigo": "OSWALDO", "titulo": "O fermento tem nome", "dia": 4, "hora": "08:30", "formato": "imagem", "midia": ["fermento.jpg"],
+      "legenda": "Este é o Oswaldo. Ele tem seis anos, mora num pote e come farinha duas vezes por dia.\n\nÉ o nosso fermento natural: farinha, água e paciência. Todo pão daqui sai dele.\n\nSe o seu também tem nome, conta aqui. A gente não acha estranho.",
+      "alt": "Pote de vidro cheio de fermento natural com bolhas, coberto por um pano amarrado com barbante."
+    },
+    {
+      "codigo": "FOCACCIA", "titulo": "Focaccia do meio-dia", "dia": 5, "hora": "12:15", "formato": "imagem", "midia": ["focaccia.jpg"],
+      "legenda": "Focaccia se come com a mão, com guardanapo por perto.\n\nTomatinho assado, alecrim, sal grosso e um azeite que a gente não economiza. A massa descansa 24 horas antes de ir pra forma.\n\nSai ao meio-dia, em pedaço ou inteira.",
+      "alt": "Focaccia com tomate e alecrim na assadeira, com um pedaço levantado que mostra o miolo aerado."
+    },
+    {
+      "codigo": "ONTEM", "titulo": "Pão de ontem", "dia": 5, "hora": "18:00", "formato": "imagem", "midia": ["pao-de-ontem.jpg"],
+      "legenda": "Pão de ontem não é resto. É torrada esperando a vez.\n\nGrelha os dois lados, esfrega um dente de alho e cobre com tomate picado, manjericão e azeite. Pronto, jantar.\n\nQual é o seu jeito de dar outra chance pro pão?",
+      "alt": "Duas torradas com tomate picado e manjericão num prato azul."
+    },
+    {
+      "codigo": "PAO", "titulo": "O pão da madrugada", "dia": 6, "hora": "08:30", "formato": "imagem", "midia": ["pao-da-madrugada.jpg"],
+      "legenda": "Às quatro da manhã, esta rua tem um som só: casca estalando.\n\nFarinha, água, sal e 18 horas de descanso. O resto é forno quente e alguém acordado.\n\nQuem madruga leva ainda morno.",
+      "alt": "Pão redondo de casca rachada soltando vapor, com o céu azul da madrugada na janela e o forno aceso ao fundo."
+    }
+  ],
+  "anuncio": {
+    "nome": "Clube da Madrugada", "objetivo": "trafego", "url_destino": "https://broa-sonambula.example/clube",
+    "teto_centavos": 30000, "comeca": {"dia": 2, "hora": "08:00"}, "termina": {"dia": 9, "hora": "22:00"},
+    "idade_min": 25, "idade_max": 55,
+    "variantes": [
+      {
+        "nome": "Cesta na porta", "midia": "anuncio-cesta.jpg", "cta": "SUBSCRIBE", "titulo": "Pão fresco na sua porta",
+        "mensagem": "Imagina abrir a porta e o pão já estar lá.\n\nNo Clube da Madrugada, sua cesta chega toda semana com um pão de casca grossa e seis broas de fubá. Você escolhe o dia e pausa quando quiser."
+      },
+      {
+        "nome": "Mesa posta", "midia": "anuncio-mesa.jpg", "cta": "SUBSCRIBE", "titulo": "O café da manhã já tá resolvido",
+        "mensagem": "Café da manhã bom começa na véspera. Deixa essa parte com a gente.\n\nAssine o Clube da Madrugada e receba pão e broa frescos, prontos pra mesa."
+      }
+    ]
+  }
+}

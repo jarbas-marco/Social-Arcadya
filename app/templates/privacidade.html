@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% set no_shell = true %}
+{% block title %}{{ tr('Política de Privacidade') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page-narrow">
+  <div class="page-head">
+    <div class="page-head-main">
+      <a class="brand" href="/entrar">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3L4 20h4.2l1.6-3.8h4.4L15.8 20H20L12 3z"/>
+            <path d="M10.4 13L12 9.2 13.6 13h-3.2z" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <span>Social Arcadya</span>
+      </a>
+      <h1>{{ tr('Política de Privacidade') }}</h1>
+      <p class="meta">{{ responsavel_visivel }} · {{ public_url }}</p>
+    </div>
+  </div>
+
+  <article class="legal-card">
+    <h2>{{ tr('1. Finalidade') }}</h2>
+    <p>{{ tr('O Social Arcadya é um painel de aprovação e publicação nas contas das marcas atendidas por esta instalação. Quem instalou o painel responde por ele e pelos dados tratados aqui.') }}</p>
+
+    <h2>{{ tr('2. Dados tratados') }}</h2>
+    <p>{{ tr('Tratamos exclusivamente credenciais administrativas das pessoas autorizadas, tokens de integração OAuth autorizados pelo titular da conta oficial de marca e registros técnicos de posts, recibos de publicação e métricas agregadas das plataformas.') }}</p>
+
+    <h2>{{ tr('3. Revogação e exclusão de dados') }}</h2>
+    <p>{{ tr('Os titulares das contas conectadas podem revogar o acesso a qualquer momento nos painéis oficiais das plataformas (Meta/Instagram, TikTok e demais redes) ou solicitar a remoção a quem responde por esta instalação. Os endpoints de desautorização e exclusão de dados da Meta estão ativos neste domínio.') }}</p>
+
+    <h2>{{ tr('4. YouTube') }}</h2>
+    <p>{{ tr_html('O Social Arcadya usa os Serviços de API do YouTube para enviar vídeos aos canais oficiais das marcas e ler os resultados deles. Vale também a <a href="https://policies.google.com/privacy">Política de Privacidade do Google</a>. O titular do canal pode retirar o acesso quando quiser nas <a href="https://myaccount.google.com/permissions">permissões da Conta do Google</a>.') }}</p>
+
+    <div class="actions mt-md">
+      <a class="btn btn-primary btn-sm" href="/entrar">{{ tr('Ir para a entrada') }}</a>
+      <a class="btn btn-secondary btn-sm" href="/termos">{{ tr('Termos de uso') }}</a>
+    </div>
+  </article>
+  {% include "_idioma.html" %}
+</main>
+{% endblock %}

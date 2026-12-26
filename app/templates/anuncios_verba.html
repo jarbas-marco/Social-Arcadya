@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block title %}{{ tr('Quem libera verba') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <header class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Quem libera verba') }}</h1>
+      <p class="page-sub">{{ tr('Só gasta quem você marcar aqui, e só nas contas desta lista.') }}</p>
+    </div>
+    <div class="page-head-actions"><a class="btn btn-secondary btn-sm" href="/anuncios">{{ tr('Voltar aos anúncios') }}</a></div>
+  </header>
+
+  {% if salvo %}<div class="callout callout-ok" role="status"><div class="callout-body">{{ tr('Salvo. Já está valendo.') }}</div></div>{% endif %}
+  {% if erro %}<div class="callout callout-danger" role="alert"><div class="callout-body">{{ erro | traduzir }}</div></div>{% endif %}
+
+  <form method="post" action="/anuncios/verba" class="card stack-md" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+    <div class="field">
+      <label for="vb-contas">{{ tr('Contas de anúncios da Meta') }}</label>
+      <textarea id="vb-contas" name="contas" rows="2" placeholder="{{ tr('Ex.: 1234567890') }}" spellcheck="false" autocapitalize="none">{{ definicao.contas | join('\n') }}</textarea>
+      <span class="small">{{ tr('O número aparece no Gerenciador de Anúncios. Mais de uma conta: uma por linha. Sem nenhuma, nada vai para a Meta.') }}</span>
+    </div>
+
+    <fieldset class="verba-pessoas stack-sm">
+      <legend>{{ tr('Pessoas') }}</legend>
+      {% for p in definicao.pessoas %}
+      <div class="subpanel stack-xs">
+        <strong>{{ p.nome }}</strong> <span class="small">{{ p.username }}</span>
+        <label class="checkbox-row"><input type="checkbox" name="libera_verba" value="{{ p.username }}"{% if p.libera_verba %} checked{% endif %}><span>{{ tr('Libera verba: liga campanha e muda o teto') }}</span></label>
+        <label class="checkbox-row"><input type="checkbox" name="cuida_da_conta" value="{{ p.username }}"{% if p.cuida_da_conta %} checked{% endif %}><span>{{ tr('Cuida da conta: guarda a chave, escolhe a página e vê a cobrança') }}</span></label>
+      </div>
+      {% endfor %}
+      <span class="small">{{ tr_html('Só aparecem aprovadores. Para incluir alguém, crie o acesso em <a href="/sistema#equipe">Sistema</a>.') }}</span>
+    </fieldset>
+
+    <div class="field">
+      <label for="vb-senha">{{ tr('Sua senha, de novo') }}</label>
+      <input id="vb-senha" name="senha" type="password" required maxlength="128" autocomplete="current-password">
+    </div>
+    <div class="actions"><button type="submit" class="btn-primary">{{ tr('Salvar') }}</button></div>
+    {% if definicao.definido_por %}<p class="small">{{ tr('Última mudança: {definido_por}, em {definido_em}.', definido_por=definicao.definido_por, definido_em=definicao.definido_em | fmt_datahora) }}</p>{% endif %}
+  </form>
+</main>
+{% endblock %}

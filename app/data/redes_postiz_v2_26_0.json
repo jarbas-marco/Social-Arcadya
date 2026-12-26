@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.0",
+  "postiz_version": "v2.26.0",
+  "postiz_image_digest": "sha256:875e61ac5d0ac43c3dec78a78a7032dfb03d9a8c6d4936ebb18adb606cc207c5",
+  "redes": [
+    {
+      "slug": "instagram",
+      "nome": "Instagram",
+      "onda": 1,
+      "modo_padrao": "automatico",
+      "provedor": "instagram-standalone",
+      "provedor_nativo": "instagram-unified",
+      "provedores_alternativos": [
+        "instagram",
+        "instagram-unified"
+      ],
+      "env_keys": [
+        "INSTAGRAM_APP_ID",
+        "INSTAGRAM_APP_SECRET"
+      ],
+      "callback_path": "/integrations/social/instagram-standalone",
+      "callback_path_nativo": "/integrations/social/instagram-unified",
+      "oauth_host": "www.instagram.com",
+      "oauth_host_nativo": "www.facebook.com",
+      "client_param": "client_id",
+      "is_between_steps": false,
+      "max_chars": 2200,
+      "formatos": [
+        "imagem",
+        "carrossel",
+        "video",
+        "reels",
+        "story"
+      ],
+      "mimes_aceitos": [
+        "image/jpeg",
+        "video/mp4",
+        "video/quicktime"
+      ],
+      "requires_jpeg_for_png": true,
+      "max_carousel_items": 20,
+      "max_duration_seconds": 90,
+      "daily_limit": 50,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": "https://developers.facebook.com/apps/",
+      "observacao_review": "Standard Access restrito a papéis do app Meta; contas externas exigem App Review.",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "tiktok",
+      "nome": "TikTok",
+      "onda": 1,
+      "modo_padrao": "automatico",
+      "provedor": "tiktok-business",
+      "provedores_alternativos": [],
+      "env_keys": [
+        "TIKTOK_BUSINESS_CLIENT_ID",
+        "TIKTOK_BUSINESS_CLIENT_SECRET"
+      ],
+      "callback_path": "/integrations/social/tiktok-business/",
+      "oauth_host": "www.tiktok.com",
+      "client_param": "client_key",
+      "is_between_steps": false,
+      "max_chars": 2200,
+      "formatos": [
+        "video",
+        "imagem",
+        "carrossel"
+      ],
+      "mimes_aceitos": [
+        "video/mp4",
+        "video/quicktime",
+        "image/jpeg",
+        "image/webp"
+      ],
+      "requires_jpeg_for_png": true,
+      "max_carousel_items": 35,
+      "max_duration_seconds": 600,
+      "daily_limit": 15,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": true,
+      "console_url": "https://business-api.tiktok.com/portal",
+      "observacao_review": "Exige Accounts API Access Application Form aprovado e domínio verificado para mídia; /business/video/publish publica diretamente como público.",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "facebook",
+      "nome": "Facebook Pages",
+      "onda": 2,
+      "modo_padrao": "automatico",
+      "provedor": "facebook",
+      "provedores_alternativos": [],
+      "env_keys": [
+        "FACEBOOK_APP_ID",
+        "FACEBOOK_APP_SECRET"
+      ],
+      "callback_path": "/integrations/social/facebook",
+      "oauth_host": "www.facebook.com",
+      "client_param": "client_id",
+      "is_between_steps": true,
+      "max_chars": 63206,
+      "formatos": [
+        "texto",
+        "imagem",
+        "carrossel",
+        "video",
+        "reels",
+        "story"
+      ],
+      "mimes_aceitos": [
+        "image/jpeg",
+        "image/png",
+        "video/mp4",
+        "video/quicktime"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 10,
+      "max_duration_seconds": 90,
+      "daily_limit": 30,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": "https://developers.facebook.com/apps/",
+      "observacao_review": "Exige passo intermediário de seleção da Página (isBetweenSteps=true).",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "threads",
+      "nome": "Threads",
+      "onda": 2,
+      "modo_padrao": "automatico",
+      "provedor": "threads",
+      "provedores_alternativos": [],
+      "env_keys": [
+        "THREADS_APP_ID",
+        "THREADS_APP_SECRET"
+      ],
+      "callback_path": "/integrations/social/threads",
+      "oauth_host": "www.threads.net",
+      "client_param": "client_id",
+      "is_between_steps": false,
+      "max_chars": 500,
+      "formatos": [
+        "texto",
+        "imagem",
+        "carrossel",
+        "video"
+      ],
+      "mimes_aceitos": [
+        "image/jpeg",
+        "image/png",
+        "video/mp4"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 20,
+      "max_duration_seconds": 300,
+      "daily_limit": 250,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": "https://developers.facebook.com/apps/",
+      "observacao_review": "Restrito a testadores do app sem App Review.",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "youtube-shorts",
+      "nome": "YouTube Shorts",
+      "onda": 3,
+      "modo_padrao": "automatico",
+      "provedor": "youtube",
+      "provedores_alternativos": [],
+      "env_keys": [
+        "YOUTUBE_CLIENT_ID",
+        "YOUTUBE_CLIENT_SECRET"
+      ],
+      "callback_path": "/integrations/social/youtube",
+      "oauth_host": "accounts.google.com",
+      "client_param": "client_id",
+      "is_between_steps": true,
+      "max_chars": 5000,
+      "formatos": [
+        "video",
+        "shorts"
+      ],
+      "mimes_aceitos": [
+        "video/mp4"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 1,
+      "max_duration_seconds": 180,
+      "daily_limit": 100,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": "https://console.cloud.google.com/apis/credentials",
+      "observacao_review": "O canal é escolhido na tela de login do Google. O vídeo sai público.",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "linkedin",
+      "nome": "LinkedIn",
+      "onda": 3,
+      "modo_padrao": "automatico",
+      "provedor": "linkedin-page",
+      "provedores_alternativos": [
+        "linkedin"
+      ],
+      "env_keys": [
+        "LINKEDIN_CLIENT_ID",
+        "LINKEDIN_CLIENT_SECRET"
+      ],
+      "callback_path": "/integrations/social/linkedin-page",
+      "oauth_host": "www.linkedin.com",
+      "client_param": "client_id",
+      "is_between_steps": true,
+      "max_chars": 3000,
+      "formatos": [
+        "texto",
+        "imagem",
+        "carrossel",
+        "video"
+      ],
+      "mimes_aceitos": [
+        "image/jpeg",
+        "image/png",
+        "video/mp4"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 20,
+      "max_duration_seconds": 600,
+      "daily_limit": 25,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": "https://www.linkedin.com/developers/apps",
+      "observacao_review": "Company Page exige Community Management API aprovada e seleção de Organização (isBetweenSteps=true).",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "pinterest",
+      "nome": "Pinterest",
+      "onda": 3,
+      "modo_padrao": "automatico",
+      "provedor": "pinterest",
+      "provedores_alternativos": [],
+      "env_keys": [
+        "PINTEREST_CLIENT_ID",
+        "PINTEREST_CLIENT_SECRET"
+      ],
+      "callback_path": "/integrations/social/pinterest",
+      "oauth_host": "www.pinterest.com",
+      "client_param": "client_id",
+      "is_between_steps": false,
+      "max_chars": 500,
+      "formatos": [
+        "imagem",
+        "carrossel",
+        "video"
+      ],
+      "mimes_aceitos": [
+        "image/jpeg",
+        "image/png",
+        "video/mp4"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 5,
+      "max_duration_seconds": 900,
+      "daily_limit": 50,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": "https://developers.pinterest.com/apps/",
+      "observacao_review": "Em Trial Access os Pins ficam ocultos ao público; publicação pública exige Standard Access.",
+      "oauth_version": "2.0"
+    },
+    {
+      "slug": "x",
+      "nome": "X (Twitter)",
+      "onda": 3,
+      "modo_padrao": "manual_assistido",
+      "provedor": "x",
+      "provedores_alternativos": [],
+      "env_keys": [
+        "X_API_KEY",
+        "X_API_SECRET"
+      ],
+      "callback_path": "/integrations/social/x",
+      "oauth_host": "api.twitter.com",
+      "client_param": "oauth_token",
+      "is_between_steps": false,
+      "max_chars": 280,
+      "formatos": [
+        "texto",
+        "imagem",
+        "video"
+      ],
+      "mimes_aceitos": [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 4,
+      "max_duration_seconds": 140,
+      "daily_limit": 25,
+      "pago": true,
+      "requer_autorizacao_gasto": true,
+      "requires_domain_verification": false,
+      "console_url": "https://developer.x.com/",
+      "observacao_review": "Modelo pay-per-use em 2026: travado em manual assistido por padrão; modo automático somente com autorização explícita de gasto (SOCIAL_AUTORIZAR_GASTO_X=1).",
+      "oauth_version": "1.0a"
+    },
+    {
+      "slug": "kwai",
+      "nome": "Kwai",
+      "onda": 3,
+      "modo_padrao": "manual_assistido",
+      "provedor": null,
+      "provedores_alternativos": [],
+      "env_keys": [],
+      "callback_path": null,
+      "oauth_host": null,
+      "client_param": null,
+      "is_between_steps": false,
+      "max_chars": 2200,
+      "formatos": [
+        "video",
+        "imagem"
+      ],
+      "mimes_aceitos": [
+        "video/mp4",
+        "image/jpeg",
+        "image/png"
+      ],
+      "requires_jpeg_for_png": false,
+      "max_carousel_items": 1,
+      "max_duration_seconds": 300,
+      "daily_limit": 15,
+      "pago": false,
+      "requer_autorizacao_gasto": false,
+      "requires_domain_verification": false,
+      "console_url": null,
+      "observacao_review": "Ausente no Postiz v2.26.0 — modo manual assistido definitivo com entrega de pacote pronto e registro de recibo."
+    }
+  ]
+}

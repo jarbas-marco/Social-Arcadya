@@ -1,0 +1,283 @@
+{% extends "layout.html" %}
+{% from "_network_icons.html" import network_icon %}
+{% block title %}{{ tr('Estúdio') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set direitos = {'liberado': tr('Pode usar'), 'pendente': tr('Falta liberar'), 'restrito': tr('Não pode usar'), 'expirado': tr('Venceu')} %}
+{% macro miniatura(at) %}{% set src = miniaturas.get(at.sha256) %}{% if src %}{% if at.mime_type.startswith('video/') %}<video class="miniatura capa-video" src="{{ src }}#t=0.1" muted playsinline preload="metadata" aria-hidden="true"></video>{% else %}<img class="miniatura" src="{{ src }}" alt="" loading="lazy">{% endif %}{% endif %}{% endmacro %}
+<main class="page">
+  <header class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr('Estúdio') }}</h1>
+      <div class="inline-period-form">
+        <form method="get" action="/estudio" class="inline-period-form">
+          <label class="sr-only" for="marca-est">{{ tr('Marca') }}</label>
+          <select id="marca-est" name="marca">
+            {% for m in marcas %}
+              <option value="{{ m.slug }}"{% if m.slug == marca_atual.slug %} selected{% endif %}>{{ m.nome }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn-secondary btn-sm">{{ tr('Trocar') }}</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  {% if msg %}
+    <div class="callout callout-ok" role="status"><div class="callout-body">{{ msg | traduzir }}</div></div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert"><div class="callout-body">{{ erro | traduzir }}{% if digitado %} {{ tr('O que você escreveu continua aqui, mas escolha a imagem de novo.') if faltou_arquivo else tr('O que você escreveu continua aqui.') }}{% endif %}</div></div>
+  {% endif %}
+
+  <div class="studio-split">
+    <section class="card stack-md">
+      <div class="section-head">
+        <h2>{% if peca_edit %}{{ tr('Editar “{titulo}”', titulo=peca_edit.titulo or peca_edit.codigo_peca) }}{% else %}{{ tr('Post novo') }}{% endif %}</h2>
+      </div>
+
+      <form method="post" action="/estudio/salvar" enctype="multipart/form-data" class="stack-md">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <input type="hidden" name="marca" value="{{ marca_atual.slug }}">
+        {% if lote_edit %}
+          <input type="hidden" name="lote_id" value="{{ lote_edit.id }}">
+          <input type="hidden" name="lote_codigo" value="{{ lote_edit.codigo }}">
+          <input type="hidden" name="lote_nome" value="{{ lote_edit.nome }}">
+        {% endif %}
+        {% if peca_edit %}
+          <input type="hidden" name="codigo_peca" value="{{ peca_edit.codigo_peca }}">
+        {% endif %}
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="est-titulo">{{ tr_html('Nome do post <span class="field-hint">(só você vê)</span>') }}</label>
+            <input id="est-titulo" name="titulo" type="text" required maxlength="120"
+                   value="{{ campos.titulo or '' }}"
+                   placeholder="{{ tr('Ex.: Bolo de sábado') }}">
+          </div>
+          <div class="field">
+            <label for="est-formato">{{ tr('Formato') }}</label>
+            <select id="est-formato" name="formato">
+              {% set fmt_sel = campos.formato %}
+              <option value=""{% if not fmt_sel %} selected{% endif %}>{{ tr('Pelo arquivo que eu enviar') }}</option>
+              <option value="reels"{% if fmt_sel == 'reels' %} selected{% endif %}>{{ tr('Reels ou vídeo em pé') }}</option>
+              <option value="carrossel"{% if fmt_sel == 'carrossel' %} selected{% endif %}>{{ tr('Carrossel') }}</option>
+              <option value="imagem"{% if fmt_sel == 'imagem' %} selected{% endif %}>{{ tr('Imagem') }}</option>
+              <option value="story"{% if fmt_sel == 'story' %} selected{% endif %}>{{ tr('Story') }}</option>
+              <option value="shorts"{% if fmt_sel == 'shorts' %} selected{% endif %}>{{ tr('YouTube Shorts') }}</option>
+            </select>
+          </div>
+        </div>
+
+        <fieldset class="field">
+          <legend>{{ tr('Onde sai') }}</legend>
+          <div class="net-chip-grid">
+            {% for r_slug, r_lbl in [('instagram', 'Instagram'), ('tiktok', 'TikTok'), ('youtube-shorts', 'Shorts'), ('linkedin', 'LinkedIn'), ('threads', 'Threads'), ('facebook', 'Facebook')] %}
+              <label class="net-check-pill">
+                <input type="checkbox" name="redes" value="{{ r_slug }}"{% if r_slug in campos.redes %} checked{% endif %}>
+                {{ network_icon(r_slug, 'xs') }}
+                <span>{{ r_lbl }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="est-arquivos">{{ tr('Imagem ou vídeo') }} <span class="field-hint">{% if peca_edit %}{{ tr('(mais de uma imagem vira carrossel; vazio mantém a atual)') }}{% else %}{{ tr('(mais de uma imagem vira carrossel)') }}{% endif %}</span></label>
+          <input id="est-arquivos" name="arquivos" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.mov">
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" name="feito_com_ia" value="1"{% if campos.feito_com_ia %} checked{% endif %}>
+          <span>{{ tr_html('Feito com IA e parece real <span class="field-hint">(imagem, vídeo ou voz; a rede mostra um rótulo)</span>') }}</span>
+        </label>
+
+        {% if ativos %}
+        <details class="subtle-details"{% if campos.ativos_ids %} open{% endif %}>
+          <summary>{{ tr('Usar uma que já está aqui ({n})', n=ativos|length) }}</summary>
+          <div class="subtle-details-body dam-pick-grid">
+            {% for at in ativos[:12] %}
+              <label class="dam-pick-item">
+                <input type="checkbox" name="ativos_ids" value="{{ at.id }}"{% if at.id in (campos.ativos_ids or []) %} checked{% endif %}>
+                {{ miniatura(at) }}
+                <span class="dam-pick-name">{{ at.nome_arquivo }}</span>
+                {% if at.status_direitos != 'liberado' %}
+                  <span class="badge badge-warn">{{ direitos.get(at.status_direitos, at.status_direitos) }}</span>
+                {% endif %}
+              </label>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+
+        <div class="field">
+          <label for="est-legenda-padrao">{{ tr('Legenda') }}</label>
+          <textarea id="est-legenda-padrao" name="legenda_padrao" rows="9" required
+                    placeholder="{{ tr('O texto do post') }}">{{ campos.legenda_padrao or '' }}</textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="est-primeiro-comentario">{{ tr_html('1º comentário <span class="field-hint">(opcional)</span>') }}</label>
+            <input id="est-primeiro-comentario" name="primeiro_comentario" type="text" maxlength="500"
+                   value="{{ campos.primeiro_comentario or '' }}"
+                   placeholder="{{ tr('Ex.: O link está na bio') }}">
+          </div>
+          <div class="field">
+            <label for="est-agendado-para">{{ tr('Dia e hora') }} <span class="field-hint">({{ marca_atual.fuso_horario | label_fuso }})</span></label>
+            <input id="est-agendado-para" name="agendado_para" type="datetime-local"
+                   value="{{ campos.agendado_input or '' }}">
+            <span class="field-hint">{{ tr('Costuma ir melhor: {horarios}', horarios=horarios | map(attribute='horario') | join(', ')) }}</span>
+          </div>
+        </div>
+
+        <details class="subtle-details">
+          <summary>{{ tr('Mais opções') }}</summary>
+          <div class="subtle-details-body stack-sm">
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="est-pilar">{{ tr('Assunto') }}</label>
+                <input id="est-pilar" name="pilar_editorial" type="text" maxlength="80"
+                       value="{{ campos.pilar_editorial or '' }}" placeholder="{{ tr('Ex.: Bastidores') }}">
+              </div>
+              <div class="field">
+                <label for="est-gancho">{{ tr('Como começa') }}</label>
+                <input id="est-gancho" name="gancho_tag" type="text" maxlength="80"
+                       value="{{ campos.gancho_tag or '' }}" placeholder="{{ tr('Ex.: Antes e depois') }}">
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="est-status-dir">{{ tr('Você pode usar esta imagem, voz ou música?') }}</label>
+                <select id="est-status-dir" name="status_direitos_dam">
+                  {% for valor, texto in [('liberado', tr('Sim')), ('pendente', tr('Ainda não: segura post e anúncio até você liberar')), ('restrito', tr('Não: não sai em post nem em anúncio'))] %}
+                  <option value="{{ valor }}"{% if valor == campos.status_direitos_dam %} selected{% endif %}>{{ texto }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field checkbox-row">
+                <label class="checkbox-row">
+                  <input type="checkbox" name="evergreen" value="1"{% if campos.evergreen %} checked{% endif %}>
+                  <span>{{ tr('Marcar para publicar de novo um dia') }}</span>
+                </label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="est-leg-linkedin">{{ tr('Texto só para o LinkedIn') }}</label>
+              <textarea id="est-leg-linkedin" name="legenda_linkedin" rows="2" placeholder="{{ tr('Vazio usa a legenda') }}">{{ (campos.legendas or {}).linkedin or '' }}</textarea>
+            </div>
+            <div class="field">
+              <label for="est-leg-shorts">{{ tr('Título no YouTube Shorts') }}</label>
+              <input id="est-leg-shorts" name="legenda_shorts" type="text" maxlength="100" value="{{ (campos.legendas or {})['youtube-shorts'] or '' }}" placeholder="{{ tr('Até 100 letras') }}">
+            </div>
+          </div>
+        </details>
+
+        {% if not lote_edit %}
+        <details class="subtle-details">
+          <summary>{{ tr('Juntar num pacote') }}</summary>
+          <div class="subtle-details-body form-grid-2">
+            <div class="field">
+              <label for="est-lote-cod">{{ tr('Código do pacote') }}</label>
+              <input id="est-lote-cod" name="lote_codigo" type="text" value="{{ campos.lote_codigo or '' }}" placeholder="{{ tr('Ex.: semana-3') }}">
+            </div>
+            <div class="field">
+              <label for="est-lote-nome">{{ tr('Nome do pacote') }}</label>
+              <input id="est-lote-nome" name="lote_nome" type="text" value="{{ campos.lote_nome or '' }}" placeholder="{{ tr('Ex.: Semana 3') }}">
+            </div>
+          </div>
+        </details>
+        {% endif %}
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">{{ tr('Salvar') }}</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="stack-md">
+      {% if peca_edit and peca_edit.preview_url and peca_edit.formato in ('reels', 'video', 'story', 'stories', 'shorts') %}
+      <section class="card stack-sm">
+        <div class="section-head">
+          <h2>{{ tr('Em tela cheia') }}</h2>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="toggle-safezone" class="safezone-toggle-input" checked>
+          <span>{{ tr('Mostrar o que o aplicativo cobre') }}</span>
+        </label>
+        <div class="phone-frame-916">
+          {% if peca_edit.preview_is_video %}
+          <video class="phone-media" src="{{ peca_edit.preview_url }}#t=0.1" muted playsinline controls preload="metadata"></video>
+          {% else %}
+          <img class="phone-media" src="{{ peca_edit.preview_url }}" alt="">
+          {% endif %}
+          <svg class="safezone-svg" viewBox="0 0 360 640" preserveAspectRatio="none" aria-hidden="true">
+            <rect x="0" y="0" width="360" height="88" class="sz-danger"/>
+            <text x="16" y="52" class="sz-label">{{ tr('COBERTO PELO APLICATIVO') }}</text>
+            <rect x="302" y="250" width="58" height="230" class="sz-danger"/>
+            <text x="308" y="272" class="sz-label-sm">{{ tr('AÇÕES') }}</text>
+            <rect x="0" y="474" width="360" height="166" class="sz-danger"/>
+            <text x="16" y="502" class="sz-label">{{ tr('LEGENDA E MÚSICA') }}</text>
+            <rect x="18" y="92" width="280" height="378" class="sz-safe"/>
+          </svg>
+          <div id="est-preview-caption" class="phone-caption-preview">
+            {{ peca_edit.legenda_padrao[:180] }}
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="card stack-sm">
+        <div class="section-head">
+          <h2>{{ tr('Como fica o seu perfil') }}</h2>
+        </div>
+        {% if not grade_3x3 %}
+          <div class="empty-ok-line"><span>{{ tr('Nenhum post ainda.') }}</span></div>
+        {% else %}
+          <div class="ig-grid-3x3">
+            {% for cel in grade_3x3 %}
+              <a href="/lotes/{{ cel.lote_id }}" class="ig-grid-cell" title="{{ cel.titulo }}">
+                {% if cel.is_video %}
+                  <video src="{{ cel.thumb_url }}#t=0.1" muted playsinline preload="metadata" class="ig-grid-thumb capa-video"></video>
+                {% else %}
+                  <img src="{{ cel.thumb_url }}" alt="{{ cel.titulo }}" class="ig-grid-thumb">
+                {% endif %}
+                {% if cel.estado != 'previa' %}<span class="ig-grid-badge ig-grid-{{ cel.estado }}">{{ tr('No ar') if cel.estado == 'publicada' else tr('Programado') }}</span>{% endif %}
+              </a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+
+  {% if ativos %}
+  <details class="section" id="banco-de-midia">
+    <summary>{{ tr('Imagens e vídeos da marca ({n})', n=ativos|length) }}</summary>
+    <div class="table-card mt-sm">
+      <table>
+        <tbody>
+          {% for at in ativos[:24] %}
+          <tr>
+            <td>{{ miniatura(at) }}</td>
+            <td><strong>{{ at.nome_arquivo }}</strong>{% if at.largura and at.altura %}<br><span class="small tnum">{{ at.largura }}×{{ at.altura }}{% if at.duracao_segundos %} · {{ at.duracao_segundos | fmt_duracao }}{% endif %}</span>{% endif %}{% if at.expira_em %}<br><span class="small">{{ tr('Pode usar até {expira_em}', expira_em=at.expira_em | fmt_data_br) }}</span>{% endif %}</td>
+            <td>
+              {% if sessao.pode_editar %}
+              <form method="post" action="/estudio/ativos/{{ at.id }}/direitos" class="inline-period-form">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="marca" value="{{ marca_atual.slug }}">
+                <select name="status_direitos" aria-label="{{ tr('Pode usar {nome_arquivo}?', nome_arquivo=at.nome_arquivo) }}">
+                  {% for st, nome in direitos.items() %}<option value="{{ st }}"{% if at.status_direitos == st %} selected{% endif %}>{{ nome }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar') }}</button>
+              </form>
+              {% else %}{{ direitos.get(at.status_direitos, at.status_direitos) }}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</main>
+{% endblock %}

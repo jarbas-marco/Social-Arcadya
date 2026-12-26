@@ -1,0 +1,38 @@
+{# Envio que ficou sem resposta: procurar na rede ou dizer o que aconteceu. Nenhum botão daqui publica. #}
+{% macro sem_confirmacao(o, csrf, proximo) %}
+{% set story = (o.peca_formato or '') | lower in ('story', 'stories') and o.conteiner_id is none %}
+<div class="subpanel-warn stack-sm">
+  <p><strong class="text-warn">{{ tr('A rede ainda não confirmou este post.') if o.status == 'aceita' else tr('O envio parou no meio.') }}</strong> {{ tr('Abra o Instagram e veja se o Story saiu.') if story else tr('Procure de novo ou veja no perfil se ele saiu.') }} {{ tr('Nada aqui publica de novo.') }}</p>
+  {% if not story %}
+  <form method="post" action="/ordens/{{ o.id }}/reconciliar">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <input type="hidden" name="proximo" value="{{ proximo }}">
+    <button type="submit" class="btn-ink btn-sm">{{ tr('Conferir na rede') }}</button>
+  </form>
+  {% endif %}
+  <details class="subtle-details">
+    <summary>{{ tr('Já olhei no perfil') }}</summary>
+    <div class="subtle-details-body stack-sm">
+      {% if not story %}
+      <form method="post" action="/ordens/{{ o.id }}/recibo-manual" class="stack-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="proximo" value="{{ proximo }}">
+        <div class="field">
+          <label for="saiu-{{ o.id }}">{{ tr('Ele saiu. Cole o link do post') }}</label>
+          <input id="saiu-{{ o.id }}" type="url" name="rede_url" required placeholder="https://...">
+        </div>
+        <button type="submit" class="btn-secondary btn-sm">{{ tr('Salvar link') }}</button>
+      </form>
+      {% endif %}
+      {% if o.status == 'incerta' %}
+      <form method="post" action="/ordens/{{ o.id }}/cancelar" class="stack-xs">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <input type="hidden" name="proximo" value="{{ proximo }}">
+        <p class="small">{{ tr('Encerre este aviso.') if story else tr('Ele não saiu: encerre este envio.') }} {{ tr('Para publicar, mande uma versão nova e dê um novo ok.') }}</p>
+        <button type="submit" class="btn-danger btn-sm">{{ tr('Encerrar aviso') if story else tr('Encerrar sem enviar') }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </details>
+</div>
+{% endmacro %}

@@ -1,0 +1,9 @@
+{% if shell and shell.avisos_conexao %}
+<div class="page avisos-conexao">
+  {% for a in shell.avisos_conexao %}
+  <div class="callout callout-{{ a.tom }}" role="status">
+    <div class="callout-body"><strong>{{ a.titulo | traduzir }}.</strong> {{ a.texto | traduzir }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

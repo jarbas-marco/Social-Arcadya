@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% set no_shell = true %}
+{% block title %}{{ tr('Entrar') }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-header">
+      <span class="brand-mark brand-mark-lg" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L4 20h4.2l1.6-3.8h4.4L15.8 20H20L12 3z"/>
+          <path d="M10.4 13L12 9.2 13.6 13h-3.2z" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <h1>Social Arcadya</h1>
+    </div>
+
+    {% if error %}
+      <div class="callout callout-danger" role="alert">
+        <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div class="callout-body">{{ error | traduzir }}</div>
+      </div>
+    {% endif %}
+
+    <form method="post" action="/entrar" class="stack-md">
+      <input type="hidden" name="proximo" value="{{ proximo or '/' }}">
+      <div class="field">
+        <label for="usuario">{{ tr('Usuário') }}</label>
+        <input id="usuario" name="usuario" type="text" value="{{ usuario or '' }}" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="senha">{{ tr('Senha') }}</label>
+        <input id="senha" name="senha" type="password" autocomplete="current-password" required maxlength="128">
+      </div>
+      <button type="submit" class="btn-primary btn-block">{{ tr('Entrar') }}</button>
+    </form>
+
+    {% include "_idioma.html" %}
+    <p class="auth-footer">
+      <a href="/privacidade">{{ tr('Privacidade') }}</a> · <a href="/termos">{{ tr('Termos de uso') }}</a>
+    </p>
+  </div>
+</main>
+{% endblock %}

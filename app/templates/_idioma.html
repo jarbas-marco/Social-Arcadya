@@ -1,0 +1,10 @@
+{# Troca de idioma: um formulário comum. O nome de cada idioma fica escrito nele mesmo; no cabeçalho do celular cabe só a sigla. #}
+<form class="idioma-form" method="post" action="/idioma">
+  {% if sessao is defined and sessao and sessao.csrf_token %}<input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">{% endif %}
+  <input type="hidden" name="proximo" value="{{ volta_do_idioma() }}">
+  {% if idioma_atual() == 'en' %}
+  <button type="submit" name="idioma" value="pt" lang="pt-BR" class="btn-secondary btn-sm" data-sigla="PT" aria-label="Português"><span>Português</span></button>
+  {% else %}
+  <button type="submit" name="idioma" value="en" lang="en" class="btn-secondary btn-sm" data-sigla="EN" aria-label="English"><span>English</span></button>
+  {% endif %}
+</form>

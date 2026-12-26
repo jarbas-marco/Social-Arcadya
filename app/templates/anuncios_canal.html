@@ -1,0 +1,590 @@
+{% extends "layout.html" %}
+{% set canal = painel.canal %}
+{% set cfg_esc = painel.get('config_escrita') or {} %}
+{% set slug_rota = canal.slug_rota %}
+{% block title %}{{ tr('Anúncios {rotulo}', rotulo=canal.rotulo) }} · Social Arcadya{% endblock %}
+{% block body %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <h1>{{ tr_html('Anúncios {rotulo} <span class="badge badge-warn">Experimental</span>', rotulo=canal.rotulo) }}</h1>
+      {% if painel.marca %}
+        <p class="meta">
+          <strong>{{ painel.marca.nome }}</strong> · {{ painel.marca.fuso_horario | label_fuso }}
+          · {{ tr('{formato_rotulo} com teto total em BRL e aprovação humana dedicada', formato_rotulo=canal.formato_rotulo | traduzir) }}
+        </p>
+      {% else %}
+        <p class="meta">{{ tr('Nenhuma marca autorizada para este usuário.') }}</p>
+      {% endif %}
+    </div>
+    {% if painel.marca %}
+    <div class="page-head-actions">
+      <a class="btn btn-secondary btn-sm" href="/anuncios?marca={{ painel.marca.slug }}">{{ tr('Anúncios Meta') }}</a>
+      {% if slug_rota != 'google' %}
+        <a class="btn btn-secondary btn-sm" href="/anuncios/google?marca={{ painel.marca.slug }}">{{ tr('Google Ads (experimental)') }}</a>
+      {% endif %}
+      {% if slug_rota != 'tiktok' %}
+        <a class="btn btn-secondary btn-sm" href="/anuncios/tiktok?marca={{ painel.marca.slug }}">{{ tr('TikTok Ads (experimental)') }}</a>
+      {% endif %}
+      <a class="btn btn-secondary btn-sm" href="/trafego?marca={{ painel.marca.slug }}">{{ tr('Tráfego') }}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ erro | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% if painel.marca %}
+  <section class="card card-compact">
+    <form method="get" action="/anuncios/{{ slug_rota }}" aria-label="{{ tr('Selecionar produto para {rotulo}', rotulo=canal.rotulo) }}">
+      <div class="filter-bar">
+        <div class="field">
+          <label for="cn-marca">{{ tr('Marca') }}</label>
+          <select id="cn-marca" name="marca">
+            {% for m in painel.marcas %}
+              <option value="{{ m.slug }}" {% if m.slug == painel.marca.slug %}selected{% endif %}>{{ m.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="{% if not sessao.pode_editar %}btn-primary{% else %}btn-secondary{% endif %} btn-block">{{ tr('Abrir') }}</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="section-sm" aria-label="{{ tr('Resumo operacional de {rotulo}', rotulo=canal.rotulo) }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Anúncios') }}</span>
+        <span class="metric-strip-value tnum">{{ painel.total_campanhas }}</span>
+        <span class="metric-strip-foot">{{ plural(painel.rascunhos_count, 'rascunho', 'rascunhos') }}</span>
+      </div>
+      <div class="metric-strip-item{% if painel.ativas_count > 0 %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Ativas em {rotulo}', rotulo=canal.rotulo) }}</span>
+        <span class="metric-strip-value tnum">{{ painel.ativas_count }}</span>
+        <span class="metric-strip-foot">{{ plural(painel.pausadas_count, 'pausado', 'pausados') }}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Precisam de você') }}</span>
+        <span class="metric-strip-value tnum">{{ painel.pendentes_count }}</span>
+        <span class="metric-strip-foot">{{ tr('Para conferir na rede') }}</span>
+      </div>
+      <div class="metric-strip-item{% if cfg_esc.gateway_verificado %} metric-ok{% endif %}">
+        <span class="metric-strip-label">{{ tr('Conta') }}</span>
+        <span class="metric-strip-value">
+          {% if cfg_esc.gateway_verificado %}{{ tr('Verificada') }}{% elif cfg_esc.gateway_escrita_ativo %}{{ tr('A testar') }}{% else %}{{ tr('Só rascunho') }}{% endif %}
+        </span>
+        <span class="metric-strip-foot">{{ cfg_esc.conta_id_exibicao | traduzir }}</span>
+      </div>
+    </div>
+  </section>
+
+  {% if cfg_esc.motivo_indisponibilidade %}
+  <div class="callout callout-warn" role="status">
+    <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <div class="callout-body">
+      {{ cfg_esc.motivo_indisponibilidade | em_palavras }} {{ tr('Enquanto isso, dá para criar e revisar rascunhos.') }}
+      {% if cfg_esc.pode_gerir_credencial %}
+        {{ tr('Ligue e teste a conta mais abaixo.') }}
+      {% else %}
+        {{ tr('Quem liga a conta é o administrador.') }}
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <section id="campanhas-produto" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Campanhas de {nome}', nome=painel.marca.nome) }}</h2>
+      <span class="badge tnum">{{ plural(painel.campanhas|length, 'campanha', 'campanhas') }}</span>
+    </div>
+
+    {% if not painel.campanhas %}
+      <div class="empty-ok-line">
+        <span class="empty-ok-dot" aria-hidden="true"></span>
+        <span>{{ tr('Nenhuma campanha de {rotulo} ainda. Crie o primeiro rascunho abaixo.', rotulo=canal.rotulo) }}</span>
+      </div>
+    {% else %}
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Campanha') }}</th>
+              <th>{{ tr('Formato') }}</th>
+              <th>{{ tr('Versão') }}</th>
+              <th class="th-num">{{ tr('Teto (BRL)') }}</th>
+              <th>{{ tr('Período') }}</th>
+              <th>{{ tr('Estado') }}</th>
+              <th>{{ tr('Ação') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in painel.campanhas %}
+            <tr>
+              <td>
+                <a href="/anuncios/{{ slug_rota }}/{{ c.id }}"><strong>{{ c.nome }}</strong></a>
+                {% if c.campanha_nativa_id %}
+                  <div class="small tnum">{{ tr('ID nativo:') }} <code>{{ c.campanha_nativa_id }}</code></div>
+                {% endif %}
+              </td>
+              <td class="small">{{ c.formato_rotulo | traduzir }}</td>
+              <td class="small tnum">
+                r{{ c.revisao_numero }} · <code>{{ c.fingerprint_sha256[:10] }}</code>
+                {% if c.prova_nativa_ok and not c.campanha_nativa_id %}<span class="badge badge-ok">{{ tr('Validada') }}</span>{% endif %}
+              </td>
+              <td class="td-num tnum"><strong>{{ c.teto_reais | fmt_moeda_brl }}</strong></td>
+              <td class="small tnum">
+                {{ c.inicio_iso | fmt_data_curta_pt(painel.marca.fuso_horario) }} → {{ c.fim_iso | fmt_data_curta_pt(painel.marca.fuso_horario) }}
+              </td>
+              <td>
+                <span class="badge {% if c.status == 'ativa' %}badge-ok{% elif c.status == 'pendente_conciliacao' or c.status == 'erro' %}badge-danger{% elif c.status == 'pausada' %}badge-info{% else %}badge-warn{% endif %}">
+                  {{ c.status_rotulo | traduzir }}
+                </span>
+              </td>
+              <td>
+                <a class="btn btn-secondary btn-sm" href="/anuncios/{{ slug_rota }}/{{ c.id }}">{{ tr('Abrir detalhe') }}</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if sessao.pode_editar %}
+  <section id="novo-rascunho" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Novo rascunho') }} · {{ canal.formato_rotulo | traduzir }}</h2>
+      <span class="badge">{{ tr('Nada vai para a rede ao salvar') }}</span>
+    </div>
+
+    <article class="card stack-md">
+      <p class="small">
+        {{ tr('{formato_descricao} Formato único habilitado para {rotulo}, por enquanto.', formato_descricao=canal.formato_descricao | traduzir, rotulo=canal.rotulo) }}
+      </p>
+
+      <form method="post" action="/anuncios/{{ slug_rota }}/criar" class="stack-md">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+        <input type="hidden" name="formato" value="{{ canal.formato_unico }}">
+
+        <div class="ad-form-grid">
+          <div class="field">
+            <label for="cn-nome">{{ tr('Nome da campanha') }}</label>
+            <input id="cn-nome" name="nome" type="text" required maxlength="160" placeholder="{{ tr('Ex.: Pesquisa institucional semana 1') }}">
+          </div>
+
+          <div class="field">
+            <label for="cn-url">{{ tr('URL de destino (HTTPS obrigatório)') }}</label>
+            <input id="cn-url" name="url_destino" type="url" required placeholder="{{ tr('https://exemplo.com.br/oferta') }}">
+          </div>
+
+          <div class="field">
+            <label for="cn-teto">{{ tr('Teto total da campanha (R$ BRL)') }}</label>
+            <input id="cn-teto" name="teto_reais" type="number" step="0.01" min="5" required placeholder="150.00">
+          </div>
+
+          <div class="field">
+            <label for="cn-inicio">{{ tr('Início ({fuso_horario})', fuso_horario=painel.marca.fuso_horario | label_fuso) }}</label>
+            <input id="cn-inicio" name="inicio" type="{{ 'date' if canal.provedor == 'google_ads' else 'datetime-local' }}" required value="{{ painel.inicio_padrao_local[:10] if canal.provedor == 'google_ads' else painel.inicio_padrao_local }}">
+          {% if canal.provedor == "google_ads" %}<small>{{ tr('De 3 a 90 dias completos, no fuso da conta Google.') }}</small>{% endif %}</div>
+
+          <div class="field">
+            <label for="cn-fim">{{ tr('Término obrigatório ({fuso_horario})', fuso_horario=painel.marca.fuso_horario | label_fuso) }}</label>
+            <input id="cn-fim" name="fim" type="{{ 'date' if canal.provedor == 'google_ads' else 'datetime-local' }}" required value="{{ painel.fim_padrao_local[:10] if canal.provedor == 'google_ads' else painel.fim_padrao_local }}">
+          </div>
+
+          <div class="field">
+            <label for="cn-paises">{{ tr('Países (ISO-2 separados por vírgula)') }}</label>
+            <input id="cn-paises" name="paises" type="text" value="BR" placeholder="{{ tr('BR') }}">
+          </div>
+
+          <div class="field">
+            <label for="cn-idioma">{{ tr('Idioma') }}</label>
+            <select id="cn-idioma" name="idioma">
+              {% for cod_id, lbl_id in painel.idiomas.items() %}
+                <option value="{{ cod_id }}">{{ lbl_id | traduzir }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% if canal.provedor == 'google_ads' %}
+        <div class="stack-sm">
+          <h3>{{ tr('Quem procura o quê, e quanto pagar') }}</h3>
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="g-corr">{{ tr('Tipo de correspondência') }}</label>
+              <select id="g-corr" name="correspondencia">
+                {% for k_c, v_c in painel.correspondencias.items() %}
+                  <option value="{{ k_c }}">{{ v_c | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="g-est">{{ tr('Estratégia de lance') }}</label>
+              <select id="g-est" name="estrategia_lance">
+                {% for k_e, v_e in painel.estrategias.items() %}
+                  <option value="{{ k_e }}">{{ v_e | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="g-cpc">{{ tr('CPC máximo opcional (R$ · obrigatório em CPC manual)') }}</label>
+              <input id="g-cpc" name="cpc_maximo_reais" type="number" step="0.01" min="0.10" placeholder="2.50">
+            </div>
+          </div>
+
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="g-kws">{{ tr('Palavras-chave (1 por linha · 1 a 30 termos)') }}</label>
+              <textarea id="g-kws" name="palavras_chave" rows="4" required placeholder="{{ tr_html('gestão financeira pessoal&#10;controle de gastos no celular') }}"></textarea>
+            </div>
+            <div class="field">
+              <label for="g-neg">{{ tr('Palavras-chave negativas (opcional · 1 por linha)') }}</label>
+              <textarea id="g-neg" name="palavras_negativas" rows="4" placeholder="{{ tr_html('grátis&#10;planilha pirata') }}"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack-sm">
+          <h3>{{ tr('Textos do anúncio responsivo (3 a 15 títulos de até 30 caracteres; 2 a 4 descrições de até 90)') }}</h3>
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="g-t1">{{ tr('Título 1 (obrigatório · máx. 30)') }}</label>
+              <input id="g-t1" name="titulo_1" type="text" required minlength="3" maxlength="30" placeholder="{{ tr('Organize suas finanças hoje') }}">
+            </div>
+            <div class="field">
+              <label for="g-t2">{{ tr('Título 2 (obrigatório · máx. 30)') }}</label>
+              <input id="g-t2" name="titulo_2" type="text" required minlength="3" maxlength="30" placeholder="{{ tr('Controle simples no celular') }}">
+            </div>
+            <div class="field">
+              <label for="g-t3">{{ tr('Título 3 (obrigatório · máx. 30)') }}</label>
+              <input id="g-t3" name="titulo_3" type="text" required minlength="3" maxlength="30" placeholder="{{ tr('Comece em poucos minutos') }}">
+            </div>
+            <div class="field">
+              <label for="g-t4">{{ tr('Título 4 (opcional · máx. 30)') }}</label>
+              <input id="g-t4" name="titulo_4" type="text" maxlength="30">
+            </div>
+            <div class="field">
+              <label for="g-t5">{{ tr('Título 5 (opcional · máx. 30)') }}</label>
+              <input id="g-t5" name="titulo_5" type="text" maxlength="30">
+            </div>
+            <div class="field">
+              <label for="g-c1">{{ tr('Caminho de exibição 1 (opcional · máx. 15)') }}</label>
+              <input id="g-c1" name="caminho_exibicao_1" type="text" maxlength="15" placeholder="{{ tr('oferta') }}">
+            </div>
+            <div class="field">
+              <label for="g-c2">{{ tr('Caminho de exibição 2 (opcional · máx. 15)') }}</label>
+              <input id="g-c2" name="caminho_exibicao_2" type="text" maxlength="15" placeholder="{{ tr('brasil') }}">
+            </div>
+          </div>
+
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="g-d1">{{ tr('Descrição 1 (obrigatória · 10 a 90 caracteres)') }}</label>
+              <input id="g-d1" name="descricao_1" type="text" required minlength="10" maxlength="90" placeholder="{{ tr('Acompanhe contas e metas diárias em um painel claro e sem planilhas.') }}">
+            </div>
+            <div class="field">
+              <label for="g-d2">{{ tr('Descrição 2 (obrigatória · 10 a 90 caracteres)') }}</label>
+              <input id="g-d2" name="descricao_2" type="text" required minlength="10" maxlength="90" placeholder="{{ tr('Teste direto no navegador ou aplicativo e acompanhe seus resultados.') }}">
+            </div>
+            <div class="field">
+              <label for="g-d3">{{ tr('Descrição 3 (opcional · até 90 caracteres)') }}</label>
+              <input id="g-d3" name="descricao_3" type="text" maxlength="90">
+            </div>
+            <div class="field">
+              <label for="g-d4">{{ tr('Descrição 4 (opcional · até 90 caracteres)') }}</label>
+              <input id="g-d4" name="descricao_4" type="text" maxlength="90">
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="stack-sm">
+          <h3>{{ tr('Criativo e público (TikTok tráfego com vídeo existente)') }}</h3>
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="t-vid">{{ tr('ID do vídeo existente na conta TikTok Ads') }}</label>
+              <input id="t-vid" name="video_id" type="text" required minlength="6" maxlength="128" placeholder="{{ tr('v10033g50000abcdefgh12345') }}">
+            </div>
+            <div class="field">
+              <label for="t-idtipo">{{ tr('Tipo de identidade') }}</label>
+              <select id="t-idtipo" name="identidade_tipo">
+                {% for k_i, v_i in painel.tiktok_identidades.items() %}
+                  <option value="{{ k_i }}">{{ v_i | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="t-idnome">{{ tr('Nome exibido no anúncio (2 a 40 caracteres)') }}</label>
+              <input id="t-idnome" name="identidade_nome" type="text" required minlength="2" maxlength="40" value="{{ painel.marca.nome[:40] }}">
+            </div>
+            <div class="field">
+              <label for="t-idref">{{ tr('ID do perfil ou da identidade autorizada') }}</label>
+              <input id="t-idref" name="identidade_id" type="text" required minlength="3" maxlength="128">
+            </div>
+            <div class="field">
+              <label for="t-bc">{{ tr('ID do Business Center (só para perfil autorizado por ele)') }}</label>
+              <input id="t-bc" name="identity_authorized_bc_id" inputmode="numeric" maxlength="32">
+            </div>
+            <div class="field">
+              <label for="t-cta">{{ tr('Botão de chamada para ação (CTA)') }}</label>
+              <select id="t-cta" name="cta">
+                {% for k_cta, v_cta in painel.tiktok_ctas.items() %}
+                  <option value="{{ k_cta }}">{{ v_cta | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="t-faixa">{{ tr('Faixa etária') }}</label>
+              <select id="t-faixa" name="faixa_etaria">
+                {% for k_f, v_f in painel.tiktok_faixas_etarias.items() %}
+                  <option value="{{ k_f }}">{{ v_f | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="t-texto">{{ tr('Texto do anúncio (3 a 100 caracteres)') }}</label>
+            <textarea id="t-texto" name="texto_anuncio" rows="2" required minlength="3" maxlength="100" placeholder="{{ tr('Conheça o fluxo completo e teste agora pelo link.') }}"></textarea>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="row-between">
+          <span class="small">{{ tr('Salvar não leva nada para a rede.') }}</span>
+          <button type="submit" class="btn-primary">{{ tr('Criar rascunho de campanha') }}</button>
+        </div>
+      </form>
+
+      <details class="subtle-details">
+        <summary>{{ tr('O que ainda não dá para fazer aqui') }}</summary>
+        <div class="subtle-details-body">
+          <ul class="small">
+            {% for item in canal.nao_suportados %}
+              <li>{{ item | traduzir }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+    </article>
+  </section>
+  {% endif %}
+
+  {% if painel.externas_somente_leitura %}
+  <section id="campanhas-externas" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Campanhas externas em {rotulo} (somente leitura)', rotulo=canal.rotulo) }}</h2>
+      <span class="badge">{{ tr('Atribuídas a {nome}', nome=painel.marca.nome) }}</span>
+    </div>
+    <p class="small">{{ tr('Campanhas criadas fora deste fluxo aparecem somente para acompanhamento de mídia; não são editáveis aqui.') }}</p>
+    <div class="table-card mt-sm">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Campanha') }}</th>
+            <th class="th-num">{{ tr('Investimento (30d)') }}</th>
+            <th class="th-num">{{ tr('Cliques') }}</th>
+            <th class="th-num">{{ tr('Conversões') }}</th>
+            <th>{{ tr('Gestão') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ext in painel.externas_somente_leitura %}
+          <tr>
+            <td><strong>{{ ext.campanha_nome }}</strong>{% if ext.campanha_id %} <code class="small">{{ ext.campanha_id }}</code>{% endif %}</td>
+            <td class="td-num tnum">{{ ext.investimento_reais | fmt_moeda_brl }}</td>
+            <td class="td-num tnum">{{ ext.cliques }}</td>
+            <td class="td-num tnum">{{ ext.conversoes | fmt_num_limpo }}</td>
+            <td><span class="badge">{{ tr('Somente leitura') }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if painel.atribuicao_central %}
+  <section id="atribuicao-central" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Atribuição de campanhas da conta central por ID nativo') }}</h2>
+      <span class="badge">{{ tr('Sem duplicar despesas entre marcas') }}</span>
+    </div>
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ tr('Campanha (ID nativo)') }}</th>
+            <th class="th-num">{{ tr('Investimento (30d)') }}</th>
+            <th>{{ tr('Produto atribuído') }}</th>
+            <th>{{ tr('Alterar produto') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ac in painel.atribuicao_central %}
+          <tr>
+            <td><strong>{{ ac.campanha_nome }}</strong> · <code>{{ ac.campanha_id }}</code></td>
+            <td class="td-num tnum">{{ ac.investimento_reais | fmt_moeda_brl }}</td>
+            <td>{{ ac.destino_nome }}</td>
+            <td>
+              {% if not ac.fora_escopo %}
+              <form method="post" action="/anuncios/{{ slug_rota }}/atribuir" class="row">
+                <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+                <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+                <input type="hidden" name="campanha_id" value="{{ ac.campanha_id }}">
+                <select name="marca_destino" aria-label="{{ tr('Produto destino para {campanha_id}', campanha_id=ac.campanha_id) }}">
+                  <option value="">{{ tr('Sem produto') }}</option>
+                  {% for m in painel.marcas %}
+                    <option value="{{ m.slug }}" {% if ac.destino_slug == m.slug %}selected{% endif %}>{{ m.nome }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn-secondary btn-sm">{{ tr('Atribuir') }}</button>
+              </form>
+              {% else %}
+                <span class="small">{{ tr('Fora do escopo') }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if cfg_esc.eh_dona_conta_central and cfg_esc.pode_gerir_credencial %}
+  {% set cred = cfg_esc.credencial %}
+  {% if not cred or not cred.ativa %}
+    <p><a class="btn-primary" href="/anuncios/{{ slug_rota }}/conectar">{{ tr('Conectar pelo {rotulo}', rotulo=canal.rotulo) }}</a></p>
+  {% endif %}
+  <section id="gateway-central" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Conta central operacional') }} · {{ canal.rotulo | traduzir }}</h2>
+      <span class="badge {% if cred.verificada %}badge-ok{% elif cred.ativa %}badge-info{% else %}badge-warn{% endif %}">
+        {% if cred.verificada %}{{ tr('Credencial verificada') }}{% elif cred.ativa %}{{ tr('Credencial salva (testar)') }}{% else %}{{ tr('Desconectada') }}{% endif %}
+      </span>
+    </div>
+
+    <article class="card stack-md">
+      <p class="small">
+        {{ tr('Credencial operacional dedicada e cifrada em repouso (AES-256-GCM), estritamente separada do conector de leitura de Tráfego e do Meta Ads.') }}
+        {% if cfg_esc.conector_leitura_nome %}
+          {{ tr_html('Conector de leitura detectado: <strong>{conector_leitura_nome}</strong> (<code>{conector_leitura_conta}</code>) — nunca reutilizado para escrita.', conector_leitura_nome=cfg_esc.conector_leitura_nome, conector_leitura_conta=cfg_esc.conector_leitura_conta) }}
+        {% endif %}
+        {{ tr('Nenhum segredo volta a ser exibido após salvo.') }}
+      </p>
+
+      {% if cred.ultimo_teste_em %}
+      <div class="callout {% if cred.ultimo_teste_ok %}callout-ok{% else %}callout-danger{% endif %}">
+        <div class="callout-body">
+          <strong>{{ tr('Última verificação ({ultimo_teste_em}):', ultimo_teste_em=cred.ultimo_teste_em | fmt_datahora) }}</strong>
+          {{ cred.ultimo_teste_detalhe | traduzir }}
+        </div>
+      </div>
+      {% endif %}
+
+      <details class="subtle-details"{% if not cred.ativa %} open{% endif %}>
+        <summary>{% if cred.ativa %}{{ tr('Rotacionar, testar ou desautorizar credencial operacional') }}{% else %}{{ tr('Conectar credencial operacional separada ({rotulo})', rotulo=canal.rotulo) }}{% endif %}</summary>
+        <div class="subtle-details-body stack-md">
+          <form method="post" action="/anuncios/{{ slug_rota }}/credencial" class="stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            <div class="ad-form-grid">
+              <div class="field">
+                <label for="cred-conta">{{ tr('Conta de anúncios') }}</label>
+                <select id="cred-conta" name="conta_id" required>
+                  {% for cid_hab in cfg_esc.contas_habilitadas %}
+                    <option value="{{ cid_hab }}" {% if cfg_esc.conta_id == cid_hab %}selected{% endif %}>{{ cid_hab }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field">
+                <label for="cred-nome">{{ tr('Rótulo da credencial') }}</label>
+                <input id="cred-nome" name="nome" type="text" maxlength="120" value="{{ cred.nome or tr('Operação {rotulo}', rotulo=canal.rotulo) }}">
+              </div>
+
+              {% if canal.provedor == 'google_ads' %}
+              <div class="field">
+                <label for="g-cid">{{ tr('OAuth Client ID') }}</label>
+                <input id="g-cid" name="client_id" type="text" required autocomplete="off" placeholder="1234567890-xxx.apps.googleusercontent.com">
+              </div>
+              <div class="field">
+                <label for="g-csec">{{ tr('OAuth Client Secret (nunca exibido)') }}</label>
+                <input id="g-csec" name="client_secret" type="password" required autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label for="g-rtok">{{ tr('OAuth Refresh Token dedicado (separado da leitura)') }}</label>
+                <input id="g-rtok" name="refresh_token" type="password" required autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label for="g-mcc">{{ tr('Login Customer ID / MCC (opcional)') }}</label>
+                <input id="g-mcc" name="login_customer_id" type="text" autocomplete="off" placeholder="987-654-3210">
+              </div>
+              {% else %}
+              <div class="field">
+                <label for="t-tok">{{ tr('Access Token dedicado (separado da leitura)') }}</label>
+                <input id="t-tok" name="access_token" type="password" required autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label for="t-appid">{{ tr('App ID (opcional)') }}</label>
+                <input id="t-appid" name="app_id" type="text" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="t-sec">{{ tr('App Secret (opcional · nunca exibido)') }}</label>
+                <input id="t-sec" name="secret" type="password" autocomplete="new-password">
+              </div>
+              {% endif %}
+            </div>
+            <div>
+              <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar credencial operacional') }}</button>
+            </div>
+          </form>
+
+          {% if cred.ativa %}
+          <div class="row">
+            <form method="post" action="/anuncios/{{ slug_rota }}/credencial/testar">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+              <button type="submit" class="btn-secondary btn-sm">{{ tr('Testar conexão sem gasto') }}</button>
+            </form>
+          </div>
+
+          <form method="post" action="/anuncios/{{ slug_rota }}/credencial/desautorizar" class="stack-xs">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="marca" value="{{ painel.marca.slug }}">
+            {% if cfg_esc.campanhas_ativas_conta > 0 %}
+              <p class="small text-danger">
+                <strong>{{ tr('Aviso proporcional:') }}</strong> {{ tr('existem {campanhas} nesta conta. Desautorizar interrompe o controle remoto sem apagar rascunhos nem histórico.', campanhas=plural(cfg_esc.campanhas_ativas_conta, 'campanha ligada ou por conferir', 'campanhas ligadas ou por conferir')) }}
+              </p>
+            {% endif %}
+            <label class="checkbox-row small">
+              <input type="checkbox" name="confirmar_desautorizacao" value="1" required>
+              <span>{{ tr('Confirmo desautorizar a credencial operacional e invalidar aprovações pendentes.') }}</span>
+            </label>
+            <div>
+              <button type="submit" class="btn-danger btn-sm">{{ tr('Desautorizar credencial') }}</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+      </details>
+    </article>
+  </section>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

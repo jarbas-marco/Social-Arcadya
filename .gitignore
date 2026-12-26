@@ -1,0 +1,29 @@
+# Ambientes virtuais e caches Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Dados, segredos e bancos locais nunca entram no Git
+/dados/
+.env
+.env.*
+!.env.example
+*.env
+*.token
+*.key
+*.pem
+segredos.json
+postiz-api-key
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.mp4
+*.mov
+!/demo/midia/*.mp4

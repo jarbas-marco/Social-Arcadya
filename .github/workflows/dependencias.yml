@@ -1,0 +1,30 @@
+name: Dependências
+
+# Toda segunda-feira: alguma biblioteca Python ganhou falha conhecida?
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: ["requirements*.txt", ".github/workflows/dependencias.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # CVE-2026-137940: ImageMath do Pillow, que este código não usa. Sem versão corrigida em 24/12/2026.
+      # Quando houver, atualize o Pillow e tire a exceção daqui e do SECURITY.md.
+      - name: Procurar falhas conhecidas nas versões travadas
+        run: |
+          pipx run --spec pip-audit==2.10.1 pip-audit --require-hashes --disable-pip \
+            --ignore-vuln CVE-2026-137940 \
+            --requirement requirements.txt \
+            --requirement requirements-midia.txt \
+            --requirement requirements-dev.txt

@@ -1,0 +1,662 @@
+{% extends "layout.html" %}
+{% block title %}{{ detalhe.campanha.nome }} · {{ tr('Anúncios Meta') }} · Social Arcadya{% endblock %}
+{% block body %}
+{% set c = detalhe.campanha %}
+{% set r = detalhe.revisao %}
+{% set cfg_esc = detalhe.config_escrita %}
+{% set ap_pub = detalhe.aprov_por_acao.get('publicar_pausada') %}
+{% set ap_aj = detalhe.aprov_por_acao.get('aplicar_ajuste') %}
+{% set ap_at = detalhe.aprov_por_acao.get('ativar') or detalhe.aprov_por_acao.get('retomar') %}
+{% set ns = namespace(primary_used=false) %}
+<main class="page">
+  <div class="page-head">
+    <div class="page-head-main">
+      <p class="small"><a href="/anuncios?marca={{ detalhe.marca.slug }}">{{ tr('← Anúncios de {nome}', nome=detalhe.marca.nome) }}</a></p>
+      <h1>{{ c.nome }}</h1>
+      <p class="meta">
+        <span class="tnum">{{ tr('versão {numero}', numero=r.numero) }}</span>
+        · <span class="badge {% if c.status == 'ativa' %}badge-ok{% elif c.status == 'pendente_conciliacao' or c.status == 'erro' %}badge-danger{% elif c.status == 'pausada' %}badge-info{% else %}badge-warn{% endif %}">{{ c.status_rotulo | traduzir }}</span>
+        {% with origem_agente = selo_agente('anuncio', c.id) %}{% include "_selo_agente.html" %}{% endwith %}
+      </p>
+    </div>
+    {% if c.meta_campaign_id %}
+    <div class="page-head-actions">
+      <a class="btn btn-secondary btn-sm" href="/trafego?marca={{ detalhe.marca.slug }}">{{ tr('Ver Tráfego') }}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if c.meta_campaign_id %}
+  {% set estados = {'ACTIVE':tr('Apto a veicular'), 'PAUSED':tr('Pausado'), 'CAMPAIGN_PAUSED':tr('Campanha pausada'), 'ADSET_PAUSED':tr('Conjunto pausado'), 'PENDING_REVIEW':tr('Em análise pela Meta'), 'IN_PROCESS':tr('Em processamento'), 'DISAPPROVED':tr('Reprovado pela Meta'), 'WITH_ISSUES':tr('Com pendência'), 'PENDING_BILLING_INFO':tr('Cobrança pendente')} %}
+  {% set entrega = (detalhe.ultimo_estado_remoto or {}).get('anuncios') or [] %}
+  <section class="card card-compact" aria-label="{{ tr('Entrega dos anúncios') }}"><h2>{{ tr('Entrega na Meta') }}</h2>
+    {% if entrega %}<ul>{% for ad in entrega %}<li>{{ ad.get('name') or tr('Anúncio {i}', i=loop.index) }} · {{ estados.get(ad.get('effective_status'), ad.get('effective_status') or tr('Não informado pela Meta')) | traduzir }}</li>{% endfor %}</ul>{% endif %}
+    <p class="meta">{{ tr('Ligar não garante que a Meta já está mostrando. Isso aparece nos resultados.') }}</p>
+  </section>
+  {% endif %}
+  {% if aviso %}
+    <div class="callout callout-ok" role="status">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <div class="callout-body">{{ aviso | traduzir }}</div>
+    </div>
+  {% endif %}
+  {% if erro %}
+    <div class="callout callout-danger" role="alert">
+      <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div class="callout-body">{{ erro | traduzir }}</div>
+    </div>
+  {% endif %}
+
+  {% if detalhe.operacao_parada %}
+  <div class="callout callout-danger" role="alert">
+    <div class="callout-body">
+      <strong>{{ tr('O pedido à Meta parou no meio.') }}</strong> {{ tr('Confira como ficou. Isso não cria nem liga nada.') }}
+      {% if sessao.pode_decidir %}
+      <form method="post" action="/anuncios/{{ c.id }}/inspecionar" class="mt-sm">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <button type="submit" class="btn-ink btn-sm">{{ tr('Conferir na Meta') }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if c.status == 'pendente_conciliacao' %}
+  <div class="callout callout-danger" role="alert">
+    <svg class="callout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <div class="callout-body">
+      <strong>{{ tr('Este anúncio precisa de você.') }}</strong> {{ c.pendente_motivo | em_palavras or tr('O que está na Meta não bate com o que foi aprovado.') }}
+      {% if not c.meta_campaign_id %}
+        {{ tr('Não sabemos se a campanha chegou a ser criada. Procure por “{nome}” no Gerenciador da Meta. Se estiver lá, está pausada, não gasta e pode ser apagada.', nome=c.nome) }}
+      {% else %}
+        {{ tr('Nada será criado nem ligado de novo sozinho.') }}
+      {% endif %}
+      {% if detalhe.pode_encerrar %}
+      <form method="post" action="/anuncios/{{ c.id }}/encerrar" class="mt-sm">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <button type="submit" class="btn-secondary btn-sm">{{ tr('Já conferi. Encerrar este anúncio') }}</button>
+      </form>
+      <p class="small">{{ tr('Encerrar não apaga nada na Meta. Para anunciar, crie outro.') }}</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if detalhe.periodo_vencido %}
+  <div class="callout callout-warn" role="status">
+    <div class="callout-body">
+      <strong>{{ tr('O prazo passou.') }}</strong> {{ tr('Escolha outra data de término. Isso cria uma versão nova.') }}
+    </div>
+  </div>
+  {% endif %}
+
+  {% include "_recados_agente.html" %}
+
+  <section class="section-sm" aria-label="{{ tr('Teto e prazo') }}">
+    <div class="metric-strip">
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Teto total') }}</span>
+        <span class="metric-strip-value tnum">{{ r.orcamento_reais | fmt_moeda_brl }}</span>
+        <span class="metric-strip-foot">{{ tr('Somando todas as imagens') }}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Acaba em') }}</span>
+        <span class="metric-strip-value tnum">{{ r.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario) }}</span>
+        <span class="metric-strip-foot tnum">{{ tr('Começa em {inicio_iso}', inicio_iso=r.inicio_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario)) }}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Anúncios') }}</span>
+        <span class="metric-strip-value tnum">{{ detalhe.variantes|length }}</span>
+        <span class="metric-strip-foot">{{ r.objetivo_rotulo | traduzir }}</span>
+      </div>
+      <div class="metric-strip-item">
+        <span class="metric-strip-label">{{ tr('Página') }}</span>
+        <span class="metric-strip-value valor-nome">{% if detalhe.pagina_vinculada %}{{ detalhe.pagina_vinculada.pagina_nome }}{% else %}{{ tr('Falta ligar') }}{% endif %}</span>
+        <span class="metric-strip-foot">{{ c.conta_id_exibicao | traduzir if detalhe.pagina_vinculada else tr('Do Facebook') }}</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="governanca-acoes" class="section">
+    <div class="section-head">
+      <h2>{{ tr('O que fazer agora') }}</h2>
+    </div>
+
+    <article class="card stack-md">
+      <ul class="ad-summary-list">
+        <li><strong>{{ tr('Leva para:') }}</strong> {{ r.url_destino }}</li>
+        <li><strong>{{ tr('Quem vê:') }}</strong> {{ r.paises | join(', ') }} · {{ tr('{idade_min} a {idade_max} anos', idade_min=r.idade_min, idade_max=r.idade_max) }}{% if r.publico_detalhado %} · {{ r.publico_detalhado.nome }}{% endif %}</li>
+        {% if r.publico_detalhado %}
+          <li><strong>{{ tr('Quem é:') }}</strong> {{ r.publico_detalhado.descricao }}</li>
+          <li><strong>{{ tr('Como a Meta usa:') }}</strong> {% if r.publico_detalhado.listas %}{{ tr('só quem está neste público vê o anúncio.') }}{% else %}{{ tr('como ponto de partida. Ela pode mostrar o anúncio também a outras pessoas, e isso não se desliga.') }}{% endif %}</li>
+        {% endif %}
+        {% if detalhe.ultimo_estado_remoto.publico_complementar_meta %}
+          <li><strong>{{ tr('Critérios adicionais da Meta:') }}</strong> {{ tr('inclui quem está com frequência no país de destino e, apenas no Status do WhatsApp, pessoas com idade desconhecida.') }}</li>
+        {% endif %}
+        <li><strong>{{ tr('Assunto com regra própria:') }}</strong> {{ tr('nenhum. Foi declarado que não fala de crédito, emprego, moradia, política nem tema social.') }}</li>
+        {% if c.meta_campaign_id %}<li class="tnum"><strong>{{ tr('Na Meta:') }}</strong> {{ tr('campanha {meta_campaign_id}', meta_campaign_id=c.meta_campaign_id) }}{% if c.meta_adset_id %} · {{ tr('conjunto {meta_adset_id}', meta_adset_id=c.meta_adset_id) }}{% endif %}</li>{% endif %}
+        {% if r.pixel_id %}<li><strong>{{ tr('Pixel / Evento:') }}</strong> <code>{{ r.pixel_id }}</code> · {{ r.evento }}</li>{% endif %}
+        {% if r.app_id %}<li><strong>{{ tr('App / Loja:') }}</strong> <code>{{ r.app_id }}</code> · <code>{{ r.loja_url }}</code></li>{% endif %}
+      </ul>
+
+      {% if sessao.pode_decidir %}
+        {# 1. Rascunho local -> aprovar publicação pausada -> publicar pausada #}
+        {% if c.status == 'rascunho' and not c.meta_campaign_id %}
+          {% if cfg_esc.gateway_escrita_ativo and detalhe.pagina_vinculada and not detalhe.periodo_vencido %}
+            {% if not ap_pub %}
+            <form method="post" action="/anuncios/{{ c.id }}/aprovar" class="ad-approval-box stack-sm">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="revisao_id" value="{{ r.id }}">
+              <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+              <input type="hidden" name="acao" value="publicar_pausada">
+              <input type="hidden" name="marca_slug" value="{{ detalhe.marca.slug }}">
+              {% if cfg_esc.eh_dona_conta_central %}
+                <input type="hidden" name="conta_id" value="{{ r.conta_id }}">
+              {% else %}
+                <input type="hidden" name="conta_ref_hash" value="{{ c.conta_ref_hash }}">
+              {% endif %}
+              <input type="hidden" name="orcamento_centavos" value="{{ r.orcamento_centavos }}">
+              <input type="hidden" name="inicio_iso" value="{{ r.inicio_iso }}">
+              <input type="hidden" name="fim_iso" value="{{ r.fim_iso }}">
+              <input type="hidden" name="variantes_count" value="{{ detalhe.variantes|length }}">
+              <strong>{{ tr('Passo 1') }} · {{ tr('Dar o ok para levar à Meta, pausado. Não gasta nada.') }}</strong>
+              <label class="checkbox-row small">
+                <input type="checkbox" name="confirmar_explicitamente" value="1" required>
+                <span>{{ tr('Confirmo a versão {numero} de {nome}: {anuncios}, teto total de {orcamento_reais}. O anúncio não fala de crédito, emprego, moradia, política nem tema social.', numero=r.numero, nome=detalhe.marca.nome, anuncios=plural(detalhe.variantes|length, 'anúncio', 'anúncios'), orcamento_reais=r.orcamento_reais | fmt_moeda_brl) }}</span>
+              </label>
+              <div>
+                {% set ns.primary_used = true %}
+                <button type="submit" class="btn-primary">{{ tr('Aprovar publicação pausada') }}</button>
+              </div>
+            </form>
+            {% else %}
+            <form method="post" action="/anuncios/{{ c.id }}/publicar-pausada" class="ad-approval-box stack-sm">
+              <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+              <input type="hidden" name="revisao_id" value="{{ r.id }}">
+              <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+              <input type="hidden" name="aprovacao_id" value="{{ ap_pub.id }}">
+              <strong>{{ tr('Passo 2') }} · {{ tr('Levar para a Meta, pausado') }}</strong>
+              <p class="small">{{ tr_html('Aprovado por <strong>{aprovado_por_username}</strong> em {aprovado_em}. O ok vale por 24 horas. Tudo chega pausado: nada gasta até você ligar.', aprovado_por_username=ap_pub.aprovado_por_username, aprovado_em=ap_pub.aprovado_em | fmt_datahora(detalhe.marca.fuso_horario)) }}</p>
+              <div>
+                {% set ns.primary_used = true %}
+                <button type="submit" class="btn-primary">{{ tr('Publicar pausada na Meta') }}</button>
+              </div>
+            </form>
+            {% endif %}
+          {% else %}
+            {% if detalhe.periodo_vencido %}
+              <p>{{ tr('O prazo passou. Edite o rascunho e escolha outro.') }}</p>
+            {% else %}
+            {% set falta_verba = not verba_definida() %}
+            <div class="decidir" id="proximo-passo">
+              <p><strong>{{ tr('Este anúncio só existe aqui.') }}</strong> {{ tr('Não foi para a Meta e não gasta nada. Para levar, falta:') }}</p>
+              <ol class="passos">
+                <li{% if not falta_verba %} class="feito"{% endif %}>{{ tr('dizer quem libera verba') }}</li>
+                <li{% if cfg_esc.gateway_escrita_ativo %} class="feito"{% endif %}>{{ tr('ligar a sua conta de anúncios') }}</li>
+                <li{% if detalhe.pagina_vinculada %} class="feito"{% endif %}>{{ tr('escolher a página do Facebook') }}</li>
+              </ol>
+              {% if falta_verba and not eh_administrador(sessao) %}
+              <p class="small">{{ tr('Quem começa é o administrador.') }}</p>
+              {% else %}
+              {% set ns.primary_used = true %}
+              <a class="btn btn-primary" href="{{ '/anuncios/verba' if falta_verba else '/anuncios?marca=' ~ detalhe.marca.slug ~ '#gateway-central' }}">{{ tr('Escolher quem libera verba') if falta_verba else tr('Continuar em Anúncios') }}</a>
+              {% endif %}
+            </div>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+
+        {# 2. Campanha pausada com ajuste pendente -> aprovar ajuste -> aplicar ajuste #}
+        {% if detalhe.pode_autorizar_verba and c.status == 'pausada' and detalhe.ajuste_pendente and cfg_esc.gateway_escrita_ativo %}
+          {% if not ap_aj %}
+          <form method="post" action="/anuncios/{{ c.id }}/aprovar" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="revisao_id" value="{{ r.id }}">
+            <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+            <input type="hidden" name="acao" value="aplicar_ajuste">
+            <input type="hidden" name="marca_slug" value="{{ detalhe.marca.slug }}">
+            {% if cfg_esc.eh_dona_conta_central %}
+              <input type="hidden" name="conta_id" value="{{ r.conta_id }}">
+            {% else %}
+              <input type="hidden" name="conta_ref_hash" value="{{ c.conta_ref_hash }}">
+            {% endif %}
+            <input type="hidden" name="orcamento_centavos" value="{{ r.orcamento_centavos }}">
+            <input type="hidden" name="inicio_iso" value="{{ r.inicio_iso }}">
+            <input type="hidden" name="fim_iso" value="{{ r.fim_iso }}">
+            <input type="hidden" name="variantes_count" value="{{ detalhe.variantes|length }}">
+            <strong>{{ tr('A versão {numero} ainda não foi para a Meta', numero=r.numero) }}</strong>
+            <label class="checkbox-row small">
+              <input type="checkbox" name="confirmar_explicitamente" value="1" required>
+              <span>{{ tr_html('Confirmo o teto total de <strong>{orcamento_reais}</strong> (até {fim_iso}). A campanha continua pausada.', orcamento_reais=r.orcamento_reais | fmt_moeda_brl, fim_iso=r.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario)) }}</span>
+            </label>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Aprovar ajuste do conjunto') }}</button>
+            </div>
+          </form>
+          {% else %}
+          <form method="post" action="/anuncios/{{ c.id }}/aplicar-ajuste" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="revisao_id" value="{{ r.id }}">
+            <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+            <input type="hidden" name="aprovacao_id" value="{{ ap_aj.id }}">
+            <strong>{{ tr('Levar a mudança para a Meta') }}</strong>
+            <p class="small">{{ tr_html('Aprovado por <strong>{aprovado_por_username}</strong>. O ok vale por 24 horas. A campanha continua pausada.', aprovado_por_username=ap_aj.aprovado_por_username) }}</p>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Aplicar ajuste na Meta') }}</button>
+            </div>
+          </form>
+          {% endif %}
+        {% endif %}
+
+        {# 3. Campanha pausada e sincronizada -> aprovar ativação/retomada -> ativar (filhos antes do pai) #}
+        {% if detalhe.pode_autorizar_verba and c.status == 'pausada' and not detalhe.ajuste_pendente and not detalhe.periodo_vencido and cfg_esc.gateway_escrita_ativo %}
+          {% if not ap_at %}
+          <form method="post" action="/anuncios/{{ c.id }}/aprovar" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="revisao_id" value="{{ r.id }}">
+            <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+            <input type="hidden" name="acao" value="{{ 'retomar' if r.numero > 1 else 'ativar' }}">
+            <input type="hidden" name="marca_slug" value="{{ detalhe.marca.slug }}">
+            {% if cfg_esc.eh_dona_conta_central %}
+              <input type="hidden" name="conta_id" value="{{ r.conta_id }}">
+            {% else %}
+              <input type="hidden" name="conta_ref_hash" value="{{ c.conta_ref_hash }}">
+            {% endif %}
+            <input type="hidden" name="orcamento_centavos" value="{{ r.orcamento_centavos }}">
+            <input type="hidden" name="inicio_iso" value="{{ r.inicio_iso }}">
+            <input type="hidden" name="fim_iso" value="{{ r.fim_iso }}">
+            <input type="hidden" name="variantes_count" value="{{ detalhe.variantes|length }}">
+            <strong>{{ tr('Passo 1') }} · {{ tr('Liberar a verba') }}</strong>
+            {% if detalhe.ultimo_estado_remoto.publico_complementar_meta %}
+              <label class="checkbox-row small">
+                <input type="checkbox" name="confirmar_publico_meta" value="1" required>
+                <span>{{ tr('Concordo em incluir quem está com frequência em {paises} e, no Status do WhatsApp, pessoas com idade desconhecida.', paises=r.paises | join(', ')) }}</span>
+              </label>
+            {% endif %}
+            <p class="small">
+              {{ tr('Antes de ligar, o Social compara com a Meta o teto, o prazo, o público e as imagens. Se algo estiver diferente, ele não liga.') }}
+            </p>
+            <label class="checkbox-row small">
+              <input type="checkbox" name="confirmar_explicitamente" value="1" required>
+              <span>{{ tr_html('Autorizo ligar a versão {numero} de {nome}: {anuncios}, teto total de <strong>{orcamento_reais}</strong> até {fim_iso}.', numero=r.numero, nome=detalhe.marca.nome, anuncios=plural(detalhe.variantes|length, 'anúncio', 'anúncios'), orcamento_reais=r.orcamento_reais | fmt_moeda_brl, fim_iso=r.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario)) }}</span>
+            </label>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Aprovar ativação com teto') }}</button>
+            </div>
+          </form>
+          {% else %}
+          <form method="post" action="/anuncios/{{ c.id }}/ativar" class="ad-approval-box stack-sm">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <input type="hidden" name="revisao_id" value="{{ r.id }}">
+            <input type="hidden" name="fingerprint_sha256" value="{{ r.fingerprint_sha256 }}">
+            <input type="hidden" name="aprovacao_id" value="{{ ap_at.id }}">
+            <strong>{{ tr('Passo 2') }} · {{ tr('Ligar. A partir daqui, gasta.') }}</strong>
+            <p class="small">
+              {{ tr_html('Aprovado por <strong>{aprovado_por_username}</strong> em {aprovado_em}', aprovado_por_username=ap_at.aprovado_por_username, aprovado_em=ap_at.aprovado_em | fmt_datahora(detalhe.marca.fuso_horario)) }} · {{ tr('O ok vale por 24 horas') }} · {{ tr('Teto total:') }} <strong>{{ r.orcamento_reais | fmt_moeda_brl }}</strong>.
+            </p>
+            <div>
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Ativar veiculação na Meta') }}</button>
+            </div>
+          </form>
+          {% endif %}
+        {% endif %}
+
+        {# 4. Pausa de segurança (sempre disponível quando ativa ou em conciliação) #}
+        {% if detalhe.pode_pausar %}
+        <div class="row">
+          <form method="post" action="/anuncios/{{ c.id }}/pausar">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            {% if not ns.primary_used %}
+              {% set ns.primary_used = true %}
+              <button type="submit" class="btn-primary">{{ tr('Pausar campanha na Meta') }}</button>
+            {% else %}
+              <button type="submit" class="btn-danger">{{ tr('Pausar campanha na Meta') }}</button>
+            {% endif %}
+          </form>
+        </div>
+        {% endif %}
+      {% endif %}
+
+      <div class="row">
+        {% if c.meta_campaign_id and cfg_esc.gateway_escrita_ativo and sessao.pode_decidir %}
+          <form method="post" action="/anuncios/{{ c.id }}/inspecionar">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <button type="submit" class="btn-ink btn-sm">{{ tr('Inspecionar estado na Meta') }}</button>
+          </form>
+        {% endif %}
+        {% if detalhe.pode_aceitar_botao and cfg_esc.gateway_escrita_ativo %}
+          <form method="post" action="/anuncios/{{ c.id }}/aceitar-botao">
+            <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+            <button type="submit" class="btn-ink btn-sm">{{ tr('Aceitar botão trocado no Gerenciador') }}</button>
+          </form>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  <section id="criativos-revisao" class="section">
+    <div class="section-head">
+      <h2>{{ tr('O que a pessoa vê') }}</h2>
+      <span class="badge tnum">{{ plural(detalhe.variantes|length, 'anúncio', 'anúncios') }}</span>
+    </div>
+
+    <div class="ad-variant-grid">
+      {% for v in detalhe.variantes %}
+      <article class="card card-compact stack-sm">
+        <div class="row-between">
+          <strong>{{ v.nome | nome_da_variante }}</strong>
+          <span class="badge">{{ tr('Vídeo') if v.tipo == 'video' else tr('Imagem') }}</span>
+        </div>
+
+        {% if v.tipo == 'video' %}
+          <video class="ad-media-preview" controls preload="metadata"{% if v.capa_midia_id %} poster="/anuncios/midia/{{ detalhe.marca.slug }}/{{ v.capa_midia_id }}"{% endif %}>
+            <source src="/anuncios/midia/{{ detalhe.marca.slug }}/{{ v.midia_id }}" type="{{ v.midia_mime }}">
+          </video>
+          {% if v.capa_midia_id %}
+            <p class="small">{{ tr('Capa vinculada:') }} <code>{{ v.capa_nome }}</code></p>
+          {% endif %}
+        {% else %}
+          <img class="ad-media-preview" src="/anuncios/midia/{{ detalhe.marca.slug }}/{{ v.midia_id }}" alt="{{ v.titulo }}">
+        {% endif %}
+
+        <div class="stack-xs">
+          <div><strong>{{ v.titulo }}</strong></div>
+          <p class="small texto-anuncio">{{ v.mensagem }}</p>
+          <p class="small">{{ tr('Botão:') }} <span class="badge">{{ detalhe.ctas_suportados.get(v.cta, v.cta) | traduzir }}</span></p>
+          {% if v.cta_externo %}
+            <p class="small">{{ tr('Na Meta:') }} <span class="badge">{{ detalhe.botoes_trocados.get(v.cta_externo, v.cta_externo) | traduzir }}</span> · {{ tr('trocado no Gerenciador e aceito aqui') }}</p>
+          {% endif %}
+          {% if v.meta_ad_id or v.meta_creative_id %}
+            <p class="small tnum">
+              {% if v.meta_ad_id %}{{ tr('Anúncio Meta:') }} <code>{{ v.meta_ad_id }}</code>{% endif %}
+              {% if v.meta_creative_id %} · {{ tr('Criativo:') }} <code>{{ v.meta_creative_id }}</code>{% endif %}
+            </p>
+          {% endif %}
+        </div>
+
+        {% if detalhe.pode_editar_rascunho and detalhe.variantes|length > 1 %}
+        <form method="post" action="/anuncios/{{ c.id }}/variantes/{{ v.id }}/remover">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <button type="submit" class="btn-danger btn-sm">{{ tr('Tirar este') }}</button>
+        </form>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+
+    {% if detalhe.pode_editar_rascunho %}
+    <details class="subtle-details mt-md">
+      <summary>{{ tr('Testar outra imagem ou texto (cria a versão {numero})', numero=r.numero + 1) }}</summary>
+      <div class="subtle-details-body card card-compact">
+        <form method="post" action="/anuncios/{{ c.id }}/variantes/adicionar" enctype="multipart/form-data" class="stack-sm">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          <div class="ad-form-grid">
+            <div class="field">
+              <label for="add-v-nome">{{ tr('Nome da variante') }}</label>
+              <input id="add-v-nome" name="nome" type="text" required placeholder="{{ tr('Criativo {n}', n=detalhe.variantes|length + 1) }}">
+            </div>
+            <div class="field">
+              <label for="add-v-titulo">{{ tr('Título') }}</label>
+              <input id="add-v-titulo" name="titulo" type="text" required maxlength="255">
+            </div>
+            <div class="field">
+              <label for="add-v-cta">{{ tr('Botão') }}</label>
+              <select id="add-v-cta" name="cta">
+                {% for cta_cod, cta_lbl in detalhe.ctas_suportados.items() %}
+                  <option value="{{ cta_cod }}">{{ cta_lbl | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="add-v-midia">{{ tr('Arquivo de imagem ou vídeo') }}</label>
+              <input id="add-v-midia" name="midia" type="file" required accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime">
+            </div>
+            <div class="field">
+              <label for="add-v-capa">{{ tr('Capa do vídeo (opcional)') }}</label>
+              <input id="add-v-capa" name="capa" type="file" accept="image/png,image/jpeg,image/webp">
+            </div>
+          </div>
+          <div class="field">
+            <label for="add-v-msg">{{ tr('Texto principal') }}</label>
+            <textarea id="add-v-msg" name="mensagem" rows="2" required maxlength="2200"></textarea>
+          </div>
+          <div>
+            <button type="submit" class="btn-ink btn-sm">{{ tr('Adicionar') }}</button>
+          </div>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+  </section>
+
+  {% if detalhe.pode_editar_rascunho or detalhe.pode_editar_ajuste %}
+  <section id="editar-revisao" class="section">
+    <details class="subtle-details">
+      <summary>{% if detalhe.pode_editar_rascunho %}{{ tr('Editar (cria a versão {numero})', numero=r.numero + 1) }}{% else %}{{ tr('Mudar verba, prazo ou público (cria a versão {numero})', numero=r.numero + 1) }}{% endif %}</summary>
+      <div class="subtle-details-body card card-compact">
+        <form method="post" action="/anuncios/{{ c.id }}/editar" class="stack-sm">
+          <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+          {% if detalhe.pode_editar_ajuste %}
+            <p class="small">
+              {{ tr_html('Escreva o <strong>teto total</strong> novo. A mudança só vai para a Meta depois de um novo ok.') }}
+            </p>
+          {% endif %}
+          <div class="ad-form-grid">
+            {% if detalhe.pode_editar_rascunho %}
+            <div class="field">
+              <label for="ed-nome">{{ tr('Nome da campanha') }}</label>
+              <input id="ed-nome" name="nome" type="text" required value="{{ r.nome }}">
+            </div>
+            <div class="field">
+              <label for="ed-obj">{{ tr('Objetivo') }}</label>
+              <select id="ed-obj" name="objetivo">
+                {% for slug_obj, info_obj in detalhe.objetivos_catalogo.items() %}
+                  <option value="{{ slug_obj }}" {% if r.objetivo == slug_obj %}selected{% endif %}>{{ info_obj.rotulo | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-pag">{{ tr('Página autorizada') }}</label>
+              <select id="ed-pag" name="pagina_vinculo_id">
+                {% if not cfg_esc.paginas_produto %}
+                  <option value="">{{ tr('Sem página vinculada') }}</option>
+                {% else %}
+                  {% for pag in cfg_esc.paginas_produto %}
+                    <option value="{{ pag.id }}" {% if r.pagina_vinculo_id == pag.id %}selected{% endif %}>{{ pag.pagina_nome }} ({{ pag.pagina_id }})</option>
+                  {% endfor %}
+                {% endif %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-url">{{ tr('URL de destino (HTTPS)') }}</label>
+              <input id="ed-url" name="url_destino" type="url" required value="{{ r.url_destino }}">
+            </div>
+            {% set campo_categoria = 'ed-categoria' %}
+            {% include "_pergunta_categoria.html" %}
+            {% endif %}
+            <div class="field">
+              <label for="ed-orc">{{ tr('Teto total (R$)') }}</label>
+              <input id="ed-orc" name="orcamento_reais" type="number" step="0.01" min="5" required value="{{ '%.2f'|format(r.orcamento_reais) }}">
+            </div>
+            <div class="field">
+              <label for="ed-ini">{{ tr('Início') }}</label>
+              <input id="ed-ini" name="inicio" type="datetime-local" required value="{{ r.inicio_local_input }}">
+            </div>
+            <div class="field">
+              <label for="ed-fim">{{ tr('Término') }}</label>
+              <input id="ed-fim" name="fim" type="datetime-local" required value="{{ r.fim_local_input }}">
+            </div>
+            <div class="field">
+              <label for="ed-paises">{{ tr('Países (ISO-2)') }}</label>
+              <input id="ed-paises" name="paises" type="text" value="{{ r.paises | join(', ') }}">
+            </div>
+            <div class="field">
+              <label for="ed-imin">{{ tr('Idade mínima') }}</label>
+              <input id="ed-imin" name="idade_min" type="number" min="18" max="65" value="{{ r.idade_min }}">
+            </div>
+            <div class="field">
+              <label for="ed-imax">{{ tr('Idade máxima') }}</label>
+              <input id="ed-imax" name="idade_max" type="number" min="18" max="65" value="{{ r.idade_max }}">
+            </div>
+            {% if r.objetivo == 'trafego' %}
+            <div class="field">
+              <label for="ed-publico">{{ tr('Público') }}</label>
+              <select id="ed-publico" name="publico">
+                <option value="aberto">{{ tr('Aberto: só país e idade') }}</option>
+                {% for chave, item in detalhe.publicos_catalogo.items() %}
+                  <option value="{{ chave }}"{% if r.publico_detalhado and r.publico_detalhado.chave == chave %} selected{% endif %}>{{ item.nome }}</option>
+                {% endfor %}
+              </select>
+              <span class="small">{{ tr('Público por interesse é ponto de partida: a Meta pode ir além. Público de lista fica restrito a quem está nele.') }}</span>
+            </div>
+            {% endif %}
+            {% if detalhe.pode_editar_rascunho %}
+            <div class="field">
+              <label for="ed-pix">{{ tr('Pixel ID (Vendas / Leads)') }}</label>
+              <input id="ed-pix" name="pixel_id" type="text" value="{{ r.pixel_id }}">
+            </div>
+            <div class="field">
+              <label for="ed-ev">{{ tr('Evento') }}</label>
+              <select id="ed-ev" name="evento">
+                <option value="">{{ tr('Nenhum') }}</option>
+                {% for ev_cod, ev_lbl in detalhe.eventos_rotulos.items() %}
+                  <option value="{{ ev_cod }}" {% if r.evento == ev_cod %}selected{% endif %}>{{ ev_lbl | traduzir }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-app">{{ tr('App ID (Instalações)') }}</label>
+              <input id="ed-app" name="app_id" type="text" value="{{ r.app_id }}">
+            </div>
+            <div class="field">
+              <label for="ed-loja">{{ tr('URL da loja (Instalações)') }}</label>
+              <input id="ed-loja" name="loja_url" type="url" value="{{ r.loja_url }}">
+            </div>
+            {% endif %}
+          </div>
+          <div>
+            <button type="submit" class="btn-ink btn-sm">{{ tr('Salvar versão {numero}', numero=r.numero + 1) }}</button>
+          </div>
+        </form>
+      </div>
+    </details>
+  </section>
+  {% elif c.status == 'ativa' %}
+  <p class="small">{{ tr('Campanha em veiculação ativa. Para alterar verba, prazo ou público, pause a campanha primeiro.') }}</p>
+  {% endif %}
+
+  {% if c.meta_campaign_id %}
+  <section id="insights-anuncios" class="section">
+    <div class="section-head">
+      <h2>{{ tr('Resultados') }}</h2>
+      {% if cfg_esc.gateway_escrita_ativo and sessao.pode_editar %}
+      <form method="post" action="/anuncios/{{ c.id }}/insights" class="inline-period-form">
+        <input type="hidden" name="csrf_token" value="{{ sessao.csrf_token }}">
+        <input type="date" name="inicio" value="{{ detalhe.insights.inicio if detalhe.insights else r.inicio_iso[:10] }}" aria-label="{{ tr('Início dos insights') }}">
+        <input type="date" name="fim" value="{{ detalhe.insights.fim if detalhe.insights else r.fim_iso[:10] }}" aria-label="{{ tr('Fim dos insights') }}">
+        <button type="submit" class="btn-secondary btn-sm">{{ tr('Atualizar resultados') }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if detalhe.insights %}
+      <p class="small tnum">
+        {{ tr('Janela {inicio} a {fim}', inicio=detalhe.insights.inicio | fmt_data_br, fim=detalhe.insights.fim | fmt_data_br) }}
+        · {{ tr('Gasto total:') }} <strong>{{ detalhe.insights.resumo.gasto_reais | fmt_moeda_brl }}</strong>
+        · {{ tr('Conversões:') }} <strong>{{ detalhe.insights.resumo.conversoes | fmt_num_limpo }}</strong>
+        · {{ tr('CPA:') }} <strong>{% if detalhe.insights.resumo.cpa_reais is not none %}{{ detalhe.insights.resumo.cpa_reais | fmt_moeda_brl }}{% else %}—{% endif %}</strong>
+      </p>
+      <div class="table-card mt-sm">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ tr('Anúncio') }}</th>
+              <th class="th-num">{{ tr('Gasto') }}</th>
+              <th class="th-num">{{ tr('Impressões') }}</th>
+              <th class="th-num">{{ tr('Cliques') }}</th>
+              <th class="th-num">CTR</th>
+              <th class="th-num">{{ tr('Conversões') }}</th>
+              <th class="th-num">CPA</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in detalhe.insights.por_anuncio %}
+            <tr>
+              <td><strong>{{ row.ad_nome }}</strong>{% if row.ad_id %} <code class="small">{{ row.ad_id }}</code>{% endif %}</td>
+              <td class="td-num tnum">{{ row.gasto_reais | fmt_moeda_brl }}</td>
+              <td class="td-num tnum">{{ row.impressoes }}</td>
+              <td class="td-num tnum">{{ row.cliques }}</td>
+              <td class="td-num tnum">{{ row.ctr_pct | fmt_pct }}</td>
+              <td class="td-num tnum">{{ row.conversoes | fmt_num_limpo }}</td>
+              <td class="td-num tnum">{% if row.cpa_reais is not none %}{{ row.cpa_reais | fmt_moeda_brl }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="small">{{ tr('Nenhum resultado ainda.') }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section id="historico-auditoria" class="section">
+    <details class="subtle-details">
+      <summary>{{ tr('Histórico') }}</summary>
+      <div class="subtle-details-body stack-md">
+        <div class="table-card table-compact">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Versão') }}</th>
+                <th class="th-num">{{ tr('Teto total') }}</th>
+                <th>{{ tr('Prazo') }}</th>
+                <th>{{ tr('Quem fez') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rev_h in detalhe.revisoes %}
+              <tr>
+                <td><strong>{{ rev_h.numero }}</strong></td>
+                <td class="td-num tnum">{{ (rev_h.orcamento_centavos / 100.0) | fmt_moeda_brl }}</td>
+                <td class="small tnum">{{ rev_h.inicio_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario) }} → {{ rev_h.fim_iso | fmt_data_curta_pt(detalhe.marca.fuso_horario) }}</td>
+                <td class="small">{{ rev_h.criado_por_username }} · {{ rev_h.criado_em | fmt_datahora(detalhe.marca.fuso_horario) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if detalhe.auditoria %}
+        <div class="table-card table-compact">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ tr('Quando') }}</th>
+                <th>{{ tr('O que houve') }}</th>
+                <th>{{ tr('Quem') }}</th>
+                <th>{{ tr('Detalhe') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for au in detalhe.auditoria %}
+              <tr>
+                <td class="small tnum">{{ au.quando | fmt_datahora(detalhe.marca.fuso_horario) }}</td>
+                <td>{{ au.evento | label_evento }}</td>
+                <td class="small">{{ au.username }}</td>
+                <td class="small">{{ au.detalhe | em_palavras }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </details>
+  </section>
+</main>
+{% endblock %}
